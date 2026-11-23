@@ -1,0 +1,849 @@
+<!DOCTYPE html>
+<html lang="pl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Drzewo rodzinne — edytor</title>
+<style>
+  :root{--bg:#f5f2eb;--ink:#1f1c17;--muted:#6f685c;--line:#8e8676;--border:#d8d1c2;--card:#fff;
+        --m:#2f6b8a;--k:#b5543a;--accent:#1f1c17;--sib:#f3f0e8;--hl:#ffd766}
+  *{box-sizing:border-box}
+  html,body{height:100%}
+  body{margin:0;font:14px/1.4 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif;background:var(--bg);color:var(--ink);display:flex;flex-direction:column;overflow:hidden}
+  header{display:flex;align-items:center;gap:8px;padding:8px 14px;background:#fff;border-bottom:1px solid var(--border);flex-wrap:wrap;position:relative;z-index:3}
+  header h1{font-size:17px;margin:0 6px 0 0;font-weight:650}
+  button,select{font:inherit;font-size:13px;padding:6px 11px;border-radius:8px;border:1px solid var(--border);background:#fff;color:var(--ink);cursor:pointer;white-space:nowrap}
+  select{padding:6px 8px;max-width:240px}
+  button.primary{background:var(--accent);color:#fff;border-color:var(--accent)}
+  button.danger{color:#b33a3a;border-color:#e3b9b9}
+  button:disabled{opacity:.45;cursor:default}
+  button.small{padding:2px 8px;font-size:12px;border-radius:6px}
+  .spacer{flex:1}
+  .status{font-size:12px;color:var(--muted);max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .zoomc{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+  .zoomc button{padding:3px 9px}
+  .muted{color:var(--muted)}
+
+  main{flex:1;display:flex;min-height:0;position:relative}
+  #wrap{flex:1;overflow:auto;position:relative;cursor:grab;user-select:none;-webkit-user-select:none;contain:strict;background:var(--bg)}
+  #wrap.drag{cursor:grabbing}
+  #sizer{position:relative}
+  #chart{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
+  #lines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
+  #lines path{fill:none;stroke:var(--line);stroke-width:1.6}
+  #lines path.sib{stroke-dasharray:4 3}
+  .tip{position:absolute;left:12px;bottom:12px;font-size:12px;color:var(--muted);background:rgba(255,255,255,.94);padding:5px 6px 5px 10px;border-radius:8px;border:1px solid var(--border);z-index:2;display:flex;gap:8px;align-items:center;box-shadow:0 1px 4px rgba(0,0,0,.08)}
+  .tip button{padding:0 6px;border:0;background:transparent;font-size:15px;line-height:1;color:var(--muted)}
+
+  .card{position:absolute;width:190px;background:var(--card);border:1.5px solid var(--border);border-radius:10px;padding:8px 10px 7px;text-align:left;cursor:pointer;box-shadow:0 1px 2px rgba(0,0,0,.05)}
+  .card:hover{box-shadow:0 2px 8px rgba(0,0,0,.12)}
+  .card.M{border-color:var(--m)} .card.K{border-color:var(--k)}
+  .card.sel{outline:3px solid var(--hl);outline-offset:1px}
+  .card.sib{width:150px;background:var(--sib);padding:6px 8px 5px}
+  .card.sib .nm{font-size:12.5px}
+  .card .role{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:4px}
+  .card .rt{display:flex;gap:3px;align-items:center}
+  .card .badge{font-size:10px;letter-spacing:0;text-transform:none;font-weight:600;background:#eef4f8;color:var(--m);border-radius:4px;padding:0 4px}
+  .card .col{font-size:12px;cursor:pointer;padding:0 4px;border-radius:4px;letter-spacing:0;text-transform:none;font-weight:500}
+  .card .col:hover{background:#eee}
+  .card .nm{font-weight:650;font-size:14px;line-height:1.25;margin-top:2px}
+  .card .nm .zd{font-weight:500;color:var(--muted)}
+  .card .nm.empty{color:#a39b8d;font-style:italic;font-weight:500}
+  .card .ln{font-size:11.5px;color:var(--muted);margin-top:1px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .card .acts{display:flex;gap:4px;margin-top:6px;flex-wrap:wrap}
+  .card .acts button{padding:0 7px;font-size:11.5px;border-radius:6px;line-height:1.7}
+  .ph{position:absolute;width:150px;border:1.5px dashed var(--border);border-radius:10px;padding:9px;color:var(--muted);text-align:center;font-size:12.5px;cursor:pointer;background:var(--bg)}
+  .ph:hover{border-color:var(--ink);color:var(--ink)}
+  #chart.compact .card{width:150px;padding:4px 7px 4px;border-radius:7px}
+  #chart.compact .card.sib{width:120px;padding:3px 6px}
+  #chart.compact .card .role{font-size:8.5px}
+  #chart.compact .card .badge{font-size:8.5px;padding:0 3px}
+  #chart.compact .card .nm{font-size:12px;line-height:1.2;margin-top:1px}
+  #chart.compact .card.sib .nm{font-size:11px}
+  #chart.compact .card .ln{font-size:10px}
+  #chart.compact .card .role>span:first-child{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;min-width:0}
+  #chart.compact .card .badge{white-space:nowrap}
+  #chart.compact .card .zr,#chart.compact .card .kn{display:none}
+  #chart.compact .card .ln.x,#chart.compact .card .acts{display:none}
+  #chart.compact .ph{width:110px;padding:5px;font-size:11px;border-radius:7px}
+  .tgl.on{background:var(--ink);color:#fff;border-color:var(--ink)}
+
+  aside{width:360px;background:#fff;border-left:1px solid var(--border);overflow:auto;padding:14px 16px 30px;display:none;flex-direction:column;gap:9px;flex:0 0 360px;position:relative;z-index:2}
+  aside.open{display:flex}
+  aside h2{font-size:15px;margin:0 0 2px}
+  aside h3{font-size:13px;margin:10px 0 0;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}
+  aside .sub{font-size:12px;color:var(--muted);margin-bottom:6px}
+  label{font-size:12px;color:var(--muted);display:flex;flex-direction:column;gap:3px}
+  input,select.f,textarea{font:inherit;font-size:14px;padding:7px 9px;border:1px solid var(--border);border-radius:8px;background:#fff;width:100%;color:var(--ink)}
+  textarea{min-height:64px;resize:vertical}
+  textarea.mono{font:12px/1.45 ui-monospace,SFMono-Regular,Menlo,monospace;min-height:150px}
+  .two{display:grid;grid-template-columns:1fr 1fr;gap:8px}
+  .actions{display:flex;gap:6px;flex-wrap:wrap;margin-top:6px}
+  .hint{font-size:11.5px;color:var(--muted)}
+  .cite{border:1px solid var(--border);border-radius:8px;padding:7px 8px;display:flex;flex-direction:column;gap:5px}
+  .cite .ct{font-size:13px}
+  .cite a{color:var(--m);font-weight:600;text-decoration:none}
+  .cite a:hover{text-decoration:underline}
+  .cite input{font-size:12.5px;padding:5px 7px}
+  .cite .row{display:flex;gap:6px;align-items:center}
+
+  dialog{border:1px solid var(--border);border-radius:12px;padding:18px;max-width:760px;width:94vw;max-height:92vh}
+  dialog.wide{max-width:1180px;width:96vw;height:90vh;padding:0}
+  dialog h3{margin:0 0 10px;font-size:16px}
+  dialog .ta{width:100%;min-height:200px;font:12px/1.4 ui-monospace,Menlo,monospace;padding:10px;border:1px solid var(--border);border-radius:8px}
+  dialog .btns{display:flex;gap:8px;justify-content:flex-end;margin-top:12px;flex-wrap:wrap}
+  dialog p{margin:0 0 10px;color:var(--muted);font-size:13px}
+  .menu{display:flex;flex-direction:column;gap:8px}
+  .menu button{text-align:left;padding:10px 12px;display:flex;flex-direction:column;gap:2px;font-size:14px}
+  .menu button small{color:var(--muted);font-size:12px;white-space:normal}
+  .trees{display:flex;flex-direction:column;gap:8px;max-height:58vh;overflow:auto}
+  .tr{border:1px solid var(--border);border-radius:10px;padding:8px 10px;display:grid;grid-template-columns:1fr auto;gap:6px;align-items:center}
+  .tr.cur{border-color:var(--ink);box-shadow:0 0 0 2px var(--hl)}
+  .tr input{font-weight:600}
+  .tr .meta{font-size:12px;color:var(--muted);grid-column:1/-1}
+  .tr .b{display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end}
+
+  .srcWrap{display:flex;flex-direction:column;height:100%}
+  .srcHead{display:flex;align-items:center;gap:8px;padding:12px 16px;border-bottom:1px solid var(--border)}
+  .srcHead h3{margin:0}
+  .srcBody{flex:1;display:grid;grid-template-columns:340px 1fr;min-height:0}
+  .srcList{border-right:1px solid var(--border);display:flex;flex-direction:column;min-height:0}
+  .srcList .q{padding:10px;border-bottom:1px solid var(--border);display:flex;flex-direction:column;gap:6px}
+  #srcItems{overflow:auto;flex:1}
+  .si{padding:8px 12px;border-bottom:1px solid #eee8db;cursor:pointer}
+  .si:hover{background:#faf8f3}
+  .si.on{background:#fff6d6}
+  .si .t{font-weight:600;font-size:13px}
+  .si .m{font-size:11.5px;color:var(--muted)}
+  .si .pin{font-size:11px;color:var(--m);font-weight:600}
+  .srcEdit{overflow:auto;padding:14px 18px;display:flex;flex-direction:column;gap:9px}
+  .files{display:flex;flex-wrap:wrap;gap:8px}
+  .file{border:1px solid var(--border);border-radius:8px;padding:6px;width:150px;font-size:11.5px;display:flex;flex-direction:column;gap:4px}
+  .file img{width:100%;height:110px;object-fit:cover;border-radius:4px;cursor:zoom-in;background:#eee}
+  .file .fn{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .file .fb{display:flex;gap:4px}
+  .plist{display:flex;flex-wrap:wrap;gap:6px}
+  .plist button{font-size:12px;padding:3px 8px}
+  #imgDlg{max-width:96vw;width:auto;padding:8px;background:#111}
+  #imgDlg img{max-width:94vw;max-height:86vh;display:block}
+  #imgDlg .btns{margin-top:6px}
+  @media (max-width:800px){ aside{position:fixed;right:0;top:0;bottom:0;width:min(92vw,380px);box-shadow:-4px 0 20px rgba(0,0,0,.15);z-index:5}
+    .srcBody{grid-template-columns:1fr;grid-template-rows:40% 60%} .srcList{border-right:0;border-bottom:1px solid var(--border)} }
+</style>
+</head>
+<body>
+<header>
+  <h1>Drzewo rodzinne</h1>
+  <select id="treeSel" title="Wybierz drzewo zapisane w tej przeglądarce"></select>
+  <button id="btnTrees" title="Lista drzew: nowe, zmiana nazwy, kopie, usuwanie">Drzewa…</button>
+  <button id="btnSources" title="Biblioteka źródeł i dowodów">Źródła</button>
+  <button class="primary" id="btnExport">Eksport…</button>
+  <button id="btnImport">Wczytaj…</button>
+  <span class="zoomc"><button id="zOut" title="Pomniejsz">−</button><span id="zLbl" style="min-width:38px;text-align:center">100%</span><button id="zIn" title="Powiększ">+</button><button id="zFit">Dopasuj</button><button id="tSib" class="tgl" title="Pokaż / ukryj karty rodzeństwa">Rodzeństwo</button><button id="tCompact" class="tgl" title="Mniejsze karty i ciaśniejszy układ">Zwarty</button><button id="zHome">Wyśrodkuj</button></span>
+  <span class="spacer"></span>
+  <span class="status" id="status"></span>
+</header>
+
+<main>
+  <div id="wrap"><div id="sizer"><div id="chart"><svg id="lines"></svg><div id="tree"></div></div></div></div>
+  <div class="tip" id="tip"><span>Przeciągaj tło, aby przesuwać · Ctrl/⌘ + kółko = zoom · ▲ na karcie zwija przodków</span><button id="tipX" title="Ukryj">×</button></div>
+  <aside id="panel">
+    <h2 id="pTitle">Osoba</h2>
+    <div class="sub" id="pSub"></div>
+    <div class="two">
+      <label>Imię (imiona)<input id="f_imie" placeholder="np. Jan Paweł"></label>
+      <label>Płeć<select class="f" id="f_plec"><option value="">—</option><option value="M">mężczyzna</option><option value="K">kobieta</option></select></label>
+    </div>
+    <div class="two">
+      <label>Nazwisko<input id="f_nazwisko"></label>
+      <label>Nazwisko rodowe<input id="f_rodowe" placeholder="zd. …"></label>
+    </div>
+    <div class="two">
+      <label>Data urodzenia<input id="f_urData" placeholder="dd.mm.rrrr lub ok. 1880"></label>
+      <label>Miejsce urodzenia<input id="f_urMiejsce"></label>
+    </div>
+    <div class="two">
+      <label>Data śmierci<input id="f_zgData" placeholder="dd.mm.rrrr"></label>
+      <label>Miejsce śmierci<input id="f_zgMiejsce"></label>
+    </div>
+    <label>Miejsce zamieszkania<input id="f_zam"></label>
+    <label>Pochówek (cmentarz)<input id="f_poch"></label>
+    <div class="two">
+      <label>Liczba rodzeństwa (łącznie)<input id="f_lrodz" type="number" min="0" placeholder="gdy nie znamy imion"></label>
+      <label>Zawód / inne<input id="f_zawod"></label>
+    </div>
+    <label>Uwagi<textarea id="f_uwagi" placeholder="wątpliwości, hipotezy, relacje rodzinne…"></textarea></label>
+
+    <h3>Źródła i dowody</h3>
+    <div id="pSrc" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div class="actions"><button id="aSrcAdd">+ przypnij źródło</button></div>
+
+    <h3>Działania</h3>
+    <div class="actions">
+      <button id="aOjciec">+ ojciec</button>
+      <button id="aMatka">+ matka</button>
+      <button id="aRodz">+ rodzeństwo</button>
+    </div>
+    <div class="actions">
+      <button id="aBranch" title="Drzewo od tej osoby (także rodzeństwa) — plik, link lub nowe drzewo">Drzewo od tej osoby → eksport / link</button>
+    </div>
+    <div class="actions">
+      <button id="aSwap" title="Zamień ojca i matkę miejscami">⇄ zamień rodziców</button>
+      <button class="danger" id="aDel">Usuń osobę</button>
+      <button id="aClose">Zamknij</button>
+    </div>
+    <div class="hint">Zmiany zapisują się automatycznie w tej przeglądarce. Kopię do archiwum lub do przekazania (np. Claude'owi) zrób przez „Eksport…”.</div>
+  </aside>
+</main>
+
+<dialog id="dlg"></dialog>
+<dialog id="srcDlg" class="wide">
+  <div class="srcWrap">
+    <div class="srcHead"><h3>Źródła i dowody</h3><span id="srcFor" class="muted"></span><span class="spacer"></span><button id="srcNew" class="primary">+ Nowe źródło</button><button id="srcClose">Zamknij</button></div>
+    <div class="srcBody">
+      <div class="srcList">
+        <div class="q"><input id="srcQ" placeholder="Szukaj w tytułach, treści, sygnaturach…"><select class="f" id="srcT"><option value="">wszystkie typy</option></select></div>
+        <div id="srcItems"></div>
+      </div>
+      <div class="srcEdit" id="srcEdit"></div>
+    </div>
+  </div>
+</dialog>
+<dialog id="imgDlg"><img id="imgFull" alt=""><div class="btns"><button id="imgSave">Zapisz</button><button id="imgClose">Zamknij</button></div></dialog>
+<input type="file" id="fileIn" accept=".json,application/json" style="display:none">
+<input type="file" id="attIn" multiple style="display:none">
+
+<script>
+"use strict";
+/* ===================== MODEL ===================== */
+const FIELDS=["imie","nazwisko","rodowe","plec","urData","urMiejsce","zgData","zgMiejsce","zam","poch","lrodz","zawod","uwagi"];
+const SRC_TYPES=[["akt-ur","akt urodzenia / chrztu"],["akt-sl","akt małżeństwa"],["akt-zg","akt zgonu"],["indeks","indeks (Geneteka itp.)"],["dokument","dokument"],["zdjecie","zdjęcie"],["nagrobek","nagrobek"],["relacja","relacja rodzinna"],["korespondencja","korespondencja"],["notatka","notatka badawcza"],["inne","inne"]];
+const OLD_KEY="drzewo-edytor-v1", UIKEY="drzewo-edytor-ui", CUR_KEY="drzewo-current";
+let db=null, selId=null, trees=new Map(), idb=null;
+let ui={collapsed:{},zoom:1,tip:true,showSibs:true,compact:false};
+
+function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
+function blankPerson(id,extra){ const p={id,imie:"",nazwisko:"",rodowe:"",plec:"",urData:"",urMiejsce:"",zgData:"",zgMiejsce:"",zam:"",poch:"",lrodz:"",zawod:"",uwagi:"",ojciecId:null,matkaId:null,rodzenstwoOf:null,zrodla:[]}; return Object.assign(p,extra||{}); }
+function blankSource(id,extra){ const s={id,typ:"dokument",tytul:"",data:"",miejsce:"",sygnatura:"",archiwum:"",url:"",tresc:"",uwagi:"",pliki:[],dodano:new Date().toISOString().slice(0,10)}; return Object.assign(s,extra||{}); }
+function seed(name){ return normalize({version:2,app:"drzewo-rodzinne",id:uid(),name:name||"Nowe drzewo",rootId:1,nextId:2,nextSrcId:1,persons:[blankPerson(1,{uwagi:"Osoba wyjściowa — najmłodsze pokolenie, na dole drzewa."})],sources:[]}); }
+function normalize(o){
+  o.app="drzewo-rodzinne"; o.version=2;
+  if(!o.id) o.id=uid(); if(!o.name) o.name="Drzewo";
+  o.persons=(Array.isArray(o.persons)?o.persons:[]).filter(p=>p&&p.id!=null).map(p=>{ const b=blankPerson(Number(p.id)); Object.assign(b,p); b.id=Number(b.id); FIELDS.forEach(f=>{ if(b[f]==null) b[f]=""; }); ["ojciecId","matkaId","rodzenstwoOf"].forEach(k=>{ b[k]=b[k]==null||b[k]===""?null:Number(b[k]); }); if(!Array.isArray(b.zrodla)) b.zrodla=[]; return b; });
+  o.sources=(Array.isArray(o.sources)?o.sources:[]).filter(s=>s&&s.id!=null).map(s=>{ const b=blankSource(Number(s.id)); Object.assign(b,s); b.id=Number(b.id); if(!Array.isArray(b.pliki)) b.pliki=[]; return b; });
+  const ids=new Set(o.persons.map(p=>p.id)), sids=new Set(o.sources.map(s=>s.id));
+  o.persons.forEach(p=>{ ["ojciecId","matkaId","rodzenstwoOf"].forEach(k=>{ if(p[k]!=null&&!ids.has(p[k])) p[k]=null; }); p.zrodla=p.zrodla.filter(c=>c&&sids.has(Number(c.s))).map(c=>({s:Number(c.s),n:c.n||"",p:(c.p===""||c.p==null||isNaN(Number(c.p)))?"":Math.max(0,Math.min(100,Math.round(Number(c.p))))})); });
+  if(!o.persons.length){ o.persons.push(blankPerson(1)); ids.add(1); }
+  if(!ids.has(Number(o.rootId))) o.rootId=o.persons[0].id; else o.rootId=Number(o.rootId);
+  o.nextId=Math.max(Number(o.nextId)||0, o.persons.reduce((a,p)=>Math.max(a,p.id),0)+1);
+  o.nextSrcId=Math.max(Number(o.nextSrcId)||0, o.sources.reduce((a,s)=>Math.max(a,s.id),0)+1);
+  return o;
+}
+function P(id){ return db.persons.find(p=>p.id===id)||null; }
+function S(id){ return db.sources.find(s=>s.id===id)||null; }
+function newPerson(extra){ const p=blankPerson(db.nextId++,extra); db.persons.push(p); return p; }
+function newSource(extra){ const s=blankSource(db.nextSrcId++,extra); db.sources.push(s); return s; }
+function sibsOf(id){ return db.persons.filter(p=>p.rodzenstwoOf===id); }
+function citersOf(sid){ return db.persons.filter(p=>p.zrodla.some(c=>c.s===sid)); }
+function esc(s){ return String(s??"").replace(/[&<>"']/g,c=>({"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[c])); }
+function nameOf(p,withZd){ const n=[p.imie,p.nazwisko].filter(Boolean).join(" "); return (n||"(bez imienia)")+(withZd&&p.rodowe?" zd. "+p.rodowe:""); }
+function fullNameHtml(p){ const n=[p.imie,p.nazwisko].filter(Boolean).join(" "); const zd=p.rodowe?` <span class="zd">zd. ${esc(p.rodowe)}</span>`:""; return n?esc(n)+zd:(p.rodowe?`<span class="zd">zd. ${esc(p.rodowe)}</span>`:""); }
+function childOf(id){ return db.persons.find(c=>c.ojciecId===id||c.matkaId===id); }
+function genOf(id){ let g=0,cur=id,guard=0; while(cur!==db.rootId&&guard++<80){ const c=childOf(cur); if(!c) return g; cur=c.id; g++; } return g; }
+const SUP="⁰¹²³⁴⁵⁶⁷⁸⁹";
+function sup(n){ return String(n).split("").map(c=>SUP[+c]).join(""); }
+/* numeracja Kekulégo (Ahnentafel): osoba wyjściowa 1, ojciec = 2n, matka = 2n+1 */
+let kekule=new Map();
+function computeKekule(){ kekule=new Map(); const q=[[db.rootId,1]]; while(q.length){ const [id,n]=q.shift(); if(kekule.has(id)||n>1e9) continue; kekule.set(id,n); const p=P(id); if(!p) continue; if(p.ojciecId) q.push([p.ojciecId,2*n]); if(p.matkaId) q.push([p.matkaId,2*n+1]); } }
+function roleFull(p){
+  if(p.id===db.rootId) return "osoba wyjściowa";
+  if(p.rodzenstwoOf) return p.plec==="K"?"siostra":p.plec==="M"?"brat":"rodzeństwo";
+  if(!childOf(p.id)) return "";
+  const gen=genOf(p.id); const base=p.plec==="K"?"matka":p.plec==="M"?"ojciec":"rodzic";
+  if(gen===1) return base; const g=p.plec==="K"?"babcia":p.plec==="M"?"dziadek":"dziadek/babcia";
+  return gen===2?g:"pra".repeat(gen-2)+g;
+}
+function roleOf(p){  /* krótka etykieta: od 3× „pra” zapis pra³dziadek, pra⁴babcia … */
+  const full=roleFull(p); const m=/^((?:pra)+)(.*)$/.exec(full);
+  if(m && m[1].length/3>=3) return "pra"+sup(m[1].length/3)+m[2];
+  return full;
+}
+function roleTitle(p){ const f=roleFull(p); if(!f) return ""; const n=kekule.get(p.id); const gen=p.rodzenstwoOf?null:genOf(p.id);
+  return f+(gen?` · pokolenie ${gen} od osoby wyjściowej`:"")+(n?` · nr przodka ${n} (numeracja Kekulégo)`:""); }
+function pewnosc(p){ const v=p.zrodla.map(c=>c.p).filter(x=>x!==""&&x!=null); return v.length?Math.max(...v):null; }
+function pewKol(v){ return v==null?"":v>=85?"#2e7d32":v>=70?"#7a8f1f":v>=50?"#b07a00":"#b33a3a"; }
+function typLabel(t){ const x=SRC_TYPES.find(a=>a[0]===t); return x?x[1]:(t||""); }
+function stamp(){ return new Date().toISOString().slice(0,10); }
+function slug(s){ return String(s||"drzewo").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"drzewo"; }
+
+/* ===================== STORAGE (IndexedDB, wiele drzew) ===================== */
+function idbOpen(){ return new Promise(res=>{ try{ const r=indexedDB.open("drzewo-rodzinne",1); r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains("trees")) r.result.createObjectStore("trees",{keyPath:"id"}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null); }catch(e){ res(null); } }); }
+function idbTx(mode,fn){ return new Promise((res,rej)=>{ try{ const tx=idb.transaction("trees",mode); const r=fn(tx.objectStore("trees")); tx.oncomplete=()=>res(r?r.result:undefined); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }catch(e){ rej(e); } }); }
+async function storeAll(){ if(!idb) return []; try{ return (await idbTx("readonly",st=>st.getAll()))||[]; }catch(e){ return []; } }
+async function storePut(t){ if(!idb) return false; try{ await idbTx("readwrite",st=>st.put(t)); return true; }catch(e){ setStatus("Błąd zapisu w przeglądarce: "+(e&&e.message||e)+" — zrób eksport JSON."); return false; } }
+async function storeDel(id){ if(!idb) return; try{ await idbTx("readwrite",st=>st.delete(id)); }catch(e){} }
+let saveTimer=null;
+function save(){ if(!db) return; db.updated=new Date().toISOString(); trees.set(db.id,db); clearTimeout(saveTimer);
+  saveTimer=setTimeout(async()=>{ const ok=await storePut(db); if(ok) setStatus("zapisano "+new Date().toLocaleTimeString("pl-PL")); else if(!idb) setStatus("Bez zapisu w przeglądarce — używaj eksportu JSON."); },350); }
+function saveUi(){ try{ localStorage.setItem(UIKEY,JSON.stringify(ui)); }catch(e){} }
+function collapsedList(){ return ui.collapsed[db.id]||(ui.collapsed[db.id]=[]); }
+
+async function init(){
+  try{ const u=localStorage.getItem(UIKEY); if(u) ui=Object.assign(ui,JSON.parse(u)); }catch(e){}
+  if(!ui.collapsed||typeof ui.collapsed!=="object"||Array.isArray(ui.collapsed)) ui.collapsed={};
+  idb=await idbOpen();
+  (await storeAll()).forEach(t=>{ const n=normalize(t); trees.set(n.id,n); });
+  if(!trees.size){ try{ const s=localStorage.getItem(OLD_KEY); if(s){ const o=JSON.parse(s); if(o&&Array.isArray(o.persons)){ o.name=o.name||"Moje drzewo"; const t=normalize(o); trees.set(t.id,t); await storePut(t); setStatus("Przeniesiono drzewo z poprzedniej wersji aplikacji."); } } }catch(e){} }
+  if(!trees.size){ const t=seed("Moje drzewo"); trees.set(t.id,t); await storePut(t); }
+  let cur=null; try{ cur=localStorage.getItem(CUR_KEY); }catch(e){}
+  const synced=await syncFromServer();
+  switchTree(synced&&trees.has(synced)?synced:(trees.has(cur)?cur:sortedTrees()[0].id));
+  if(!idb) setStatus("Przeglądarka nie pozwala zapisywać danych — pamiętaj o eksporcie JSON.");
+  document.getElementById("tip").style.display=ui.tip===false?"none":"flex";
+  importFromHash();
+}
+/* automatyczne wczytanie najnowszej wersji z dane/pakiet.json (jeśli jest obok aplikacji) */
+/* dane/pakiet.json = własne dane obok aplikacji; przyklad/pakiet.json = drzewo przykładowe z repozytorium */
+async function fetchPakiet(){ for(const u of ["dane/pakiet.json","przyklad/pakiet.json"]){ try{ const r=await fetch(u,{cache:"no-store"}); if(r.ok) return r; }catch(e){} } return null; }
+async function syncFromServer(){
+  let o; try{ const r=await fetchPakiet(); if(!r) return null; o=await r.json(); }catch(e){ return null; }
+  const list=o&&o.kind==="kolekcja"&&Array.isArray(o.trees)?o.trees:[o]; if(!list.every(t=>t&&Array.isArray(t.persons))) return null;
+  ui.sync=ui.sync||{}; let last=null, msgs=[];
+  for(const raw of list){
+    const t=normalize(JSON.parse(JSON.stringify(raw))); const srv=raw.updated||""; const st=ui.sync[t.id]||{};
+    if(st.server===srv && trees.has(t.id)){ last=last||t.id; continue; }          // ta wersja już wczytana
+    const loc=trees.get(t.id);
+    const localEdited=loc && loc.updated && (st.local ? loc.updated!==st.local : loc.updated>srv);
+    if(loc && localEdited){
+      const keep=confirm(`Na serwerze jest nowsza wersja drzewa „${t.name}”, a Ty masz w nim lokalne zmiany.\n\nOK = wczytaj wersję z serwera (Twoja wersja zostanie zachowana jako kopia)\nAnuluj = zostaw moją wersję`);
+      if(!keep){ ui.sync[t.id]={server:srv,local:loc.updated}; saveUi(); continue; }
+      const c=normalize(JSON.parse(JSON.stringify(loc))); c.id=uid(); c.name=loc.name+" — moja kopia "+stamp(); trees.set(c.id,c); await storePut(c);
+    }
+    t.updated=srv||t.updated; trees.set(t.id,t); await storePut(t);
+    ui.sync[t.id]={server:srv,local:t.updated}; saveUi(); last=t.id; msgs.push(t.name);
+  }
+  if(msgs.length) setTimeout(()=>setStatus("Wczytano najnowszą wersję z serwera: "+msgs.join(", ")+"."),50);
+  return last;
+}
+function sortedTrees(){ return [...trees.values()].sort((a,b)=>a.name.localeCompare(b.name,"pl")); }
+function switchTree(id){ db=trees.get(id); selId=null; document.getElementById("panel").classList.remove("open"); try{ localStorage.setItem(CUR_KEY,id); }catch(e){} refreshTreeSel(); render(); requestAnimationFrame(home); }
+function refreshTreeSel(){ const s=document.getElementById("treeSel"); s.innerHTML=""; sortedTrees().forEach(t=>{ const o=document.createElement("option"); o.value=t.id; o.textContent=t.name+" ("+t.persons.length+")"; if(db&&t.id===db.id) o.selected=true; s.appendChild(o); }); }
+document.getElementById("treeSel").onchange=e=>switchTree(e.target.value);
+async function addTree(t,switchTo){ let base=t.name, n=2; while(sortedTrees().some(x=>x.name===t.name&&x.id!==t.id)) t.name=base+" ("+(n++)+")"; trees.set(t.id,t); await storePut(t); if(switchTo) switchTree(t.id); else refreshTreeSel(); }
+
+/* ===================== RENDER (własny układ) ===================== */
+let CARD_W=190, SIB_W=150, PH_W=150, GAP_S=12, PGAP=40, VGAP=56, PAD=40, SIB_PER_COL=4, SIB_VGAP=8;
+function setDims(){ const c=!!ui.compact; CARD_W=c?150:190; SIB_W=c?120:150; PH_W=c?110:150; GAP_S=c?6:12; PGAP=c?12:28; VGAP=c?30:52; PAD=c?20:40; SIB_PER_COL=c?6:4; SIB_VGAP=c?4:8; }
+const tree=document.getElementById("tree"), lines=document.getElementById("lines"), chart=document.getElementById("chart"), sizer=document.getElementById("sizer"), wrap=document.getElementById("wrap");
+let layoutW=0, layoutH=0, rootPos={x:0,y:0};
+function isCollapsed(id){ return collapsedList().includes(id); }
+function toggleCollapse(id){ const L=collapsedList(), i=L.indexOf(id); if(i>=0) L.splice(i,1); else L.push(id); saveUi(); render(true); }
+function ancestorsCount(id,seen){ seen=seen||new Set(); const p=P(id); if(!p||seen.has(id)) return 0; seen.add(id); let n=0; if(p.ojciecId){n+=1+ancestorsCount(p.ojciecId,seen);} if(p.matkaId){n+=1+ancestorsCount(p.matkaId,seen);} return n; }
+function btn(t,fn){ const b=document.createElement("button"); b.textContent=t; b.onclick=e=>{e.stopPropagation();fn();}; return b; }
+function cardEl(p,isSib){
+  const d=document.createElement("div"); d.className="card "+(p.plec||"")+(isSib?" sib":"")+(p.id===selId?" sel":""); d.dataset.id=p.id;
+  const name=fullNameHtml(p); const ln=[];
+  if(p.urData||p.urMiejsce) ln.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", "));
+  if(p.zgData||p.zgMiejsce) ln.push("† "+[p.zgData,p.zgMiejsce].filter(Boolean).join(", "));
+  const lx=[]; if(p.zam) lx.push("zam. "+p.zam);
+  if(!isSib){ const known=sibsOf(p.id).length; const total=p.lrodz!==""&&p.lrodz!=null?Number(p.lrodz):null;
+    if(total!=null||known) lx.push("rodzeństwo: "+(total!=null?total:known)+(total!=null&&known<total?` (znane: ${known})`:"")); }
+  const hasPar=!isSib&&(p.ojciecId||p.matkaId);
+  const colBtn=hasPar?`<span class="col" title="${isCollapsed(p.id)?"rozwiń przodków":"zwiń przodków"}">${isCollapsed(p.id)?"▼ "+ancestorsCount(p.id):"▲"}</span>`:"";
+  const pw=pewnosc(p); const badge=p.zrodla.length?`<span class="badge" title="przypięte źródła · najwyższa pewność"><span class="zr">źr. ${p.zrodla.length}${pw!=null?" · ":""}</span>${pw!=null?`<b style="color:${pewKol(pw)}">${pw}%</b>`:""}</span>`:"";
+  const kn=kekule.get(p.id); d.innerHTML=`<div class="role"><span title="${esc(roleTitle(p))}">${esc(roleOf(p))}${kn&&kn>1&&!isSib?` <span class="kn" style="font-weight:500;letter-spacing:0;opacity:.75">· ${kn}</span>`:""}</span><span class="rt">${badge}${colBtn}</span></div><div class="nm${name?"":" empty"}">${name||"(bez imienia)"}</div>${ln.map(l=>`<div class="ln" title="${esc(l)}">${esc(l)}</div>`).join("")}${lx.map(l=>`<div class="ln x" title="${esc(l)}">${esc(l)}</div>`).join("")}`;
+  if(hasPar) d.querySelector(".col").onclick=e=>{e.stopPropagation();toggleCollapse(p.id);};
+  if(!isSib){ const a=document.createElement("div"); a.className="acts";
+    if(!p.ojciecId) a.appendChild(btn("+ ojciec",()=>addParent(p.id,"M")));
+    if(!p.matkaId) a.appendChild(btn("+ matka",()=>addParent(p.id,"K")));
+    a.appendChild(btn("+ rodz.",()=>addSibling(p.id))); d.appendChild(a); }
+  d.addEventListener("click",e=>{ if(e.target.tagName==="BUTTON"||dragMoved) return; select(p.id); });
+  return d;
+}
+function phEl(t,fn){ const d=document.createElement("div"); d.className="ph"; d.textContent=t; d.onclick=()=>{ if(dragMoved) return; fn(); }; return d; }
+function build(id,seen){
+  const p=P(id); seen.add(id); const n={id,p,el:cardEl(p,false),sibs:[],F:null,M:null,phF:null,phM:null};
+  tree.appendChild(n.el);
+  if(ui.showSibs!==false) sibsOf(id).forEach(s=>{ const e=cardEl(s,true); tree.appendChild(e); n.sibs.push({p:s,el:e}); });
+  if(!isCollapsed(id)&&(p.ojciecId||p.matkaId)){
+    if(p.ojciecId&&!seen.has(p.ojciecId)) n.F=build(p.ojciecId,seen); else if(!p.ojciecId&&!ui.compact){ n.phF=phEl("+ dodaj ojca",()=>addParent(id,"M")); tree.appendChild(n.phF); }
+    if(p.matkaId&&!seen.has(p.matkaId)) n.M=build(p.matkaId,seen); else if(!p.matkaId&&!ui.compact){ n.phM=phEl("+ dodaj matkę",()=>addParent(id,"K")); tree.appendChild(n.phM); }
+  }
+  return n;
+}
+function measure(n){
+  n.h=n.el.offsetHeight; n.sibs.forEach(s=>s.h=s.el.offsetHeight);
+  n.cols=[]; n.sibs.forEach((s,i)=>{ const c=Math.floor(i/SIB_PER_COL); (n.cols[c]=n.cols[c]||[]).push(s); });
+  n.rowW=CARD_W+(n.cols.length?n.cols.length*(SIB_W+GAP_S):0);
+  n.rowH=Math.max(n.h,...n.cols.map(c=>c.reduce((a,s)=>a+s.h,0)+(c.length-1)*SIB_VGAP));
+  if(n.F) measure(n.F); if(n.M) measure(n.M);
+  n.phH=0; if(n.phF) n.phH=n.phF.offsetHeight; if(n.phM) n.phH=Math.max(n.phH,n.phM.offsetHeight);
+}
+/* Układ konturowy: poddrzewo matki dosuwa się do poddrzewa ojca pokolenie po pokoleniu,
+   więc puste miejsca nad węższymi gałęziami nie są marnowane. Kontur C[d]=[lewa,prawa] na głębokości d. */
+function phC(){ return [[0,PH_W]]; }
+function layout(n){
+  const CF=n.F?layout(n.F):(n.phF?phC():null), CM=n.M?layout(n.M):(n.phM?phC():null);
+  const row=[0,n.rowW]; let C=[], cardLeft=0, pOff=0, mOff=0;
+  if(CF||CM){
+    if(CF&&CM){ let off=-Infinity; for(let d=0;d<Math.min(CF.length,CM.length);d++) off=Math.max(off,CF[d][1]-CM[d][0]+PGAP); mOff=off; }
+    const fc=n.F?n.F.cardLeft+CARD_W/2:PH_W/2, mc=mOff+(n.M?n.M.cardLeft+CARD_W/2:PH_W/2);
+    const center=CF&&CM?(fc+mc)/2:(CF?fc:mc); cardLeft=center-CARD_W/2;
+    const P_=[]; const add=(K,o)=>{ if(!K) return; K.forEach((r,d)=>{ const a=r[0]+o,b=r[1]+o; P_[d]=P_[d]?[Math.min(P_[d][0],a),Math.max(P_[d][1],b)]:[a,b]; }); };
+    add(CF,0); add(CM,CF?mOff:0); if(!CF) mOff=0;
+    C=[[cardLeft,cardLeft+n.rowW],...P_];
+  } else C=[row];
+  const minL=Math.min(...C.map(r=>r[0])); C=C.map(r=>[r[0]-minL,r[1]-minL]);
+  n.cardLeft=cardLeft-minL; n.pOff=-minL; n.mOff=mOff; n.w=Math.max(...C.map(r=>r[1]));
+  return C;
+}
+function rowHeights(n,g,H){ H[g]=Math.max(H[g]||0,n.rowH); if(n.F) rowHeights(n.F,g+1,H); if(n.M) rowHeights(n.M,g+1,H); if(n.phF||n.phM) H[g+1]=Math.max(H[g+1]||0,n.phH||40); }
+function place(n,x0,g,Y){
+  n.x=x0+n.cardLeft; n.y=Y[g]; n.el.style.left=n.x+"px"; n.el.style.top=n.y+"px";
+  n.cols.forEach((c,ci)=>{ let y=n.y; c.forEach(s=>{ s.x=n.x+CARD_W+GAP_S+ci*(SIB_W+GAP_S); s.y=y; s.el.style.left=s.x+"px"; s.el.style.top=s.y+"px"; y+=s.h+SIB_VGAP; }); });
+  const px=x0+n.pOff;
+  if(n.F) place(n.F,px,g+1,Y); else if(n.phF){ n.phF.style.left=px+"px"; n.phF.style.top=Y[g+1]+"px"; n.phFx=px; n.phFy=Y[g+1]; }
+  if(n.M) place(n.M,px+n.mOff,g+1,Y); else if(n.phM){ const mx=px+n.mOff; n.phM.style.left=mx+"px"; n.phM.style.top=Y[g+1]+"px"; n.phMx=mx; n.phMy=Y[g+1]; }
+}
+function drawLines(n,out){
+  const cx=n.x+CARD_W/2, parents=[];
+  if(n.F) parents.push({x:n.F.x+CARD_W/2,b:n.F.y+n.F.h}); else if(n.phF) parents.push({x:n.phFx+PH_W/2,b:n.phFy+n.phF.offsetHeight});
+  if(n.M) parents.push({x:n.M.x+CARD_W/2,b:n.M.y+n.M.h}); else if(n.phM) parents.push({x:n.phMx+PH_W/2,b:n.phMy+n.phM.offsetHeight});
+  if(parents.length){ const midY=Math.max(...parents.map(q=>q.b))+Math.round(VGAP*0.35);
+    out.d+=`M${cx},${n.y} V${midY} `; const xs=parents.map(q=>q.x); out.d+=`M${Math.min(...xs,cx)},${midY} H${Math.max(...xs,cx)} `;
+    parents.forEach(q=>{ out.d+=`M${q.x},${q.b} V${midY} `; }); }
+  if(n.cols.length){ const yb=n.y+20, busX=n.x+CARD_W+GAP_S/2; let lastY=yb;
+    n.cols.forEach(c=>c.forEach(s=>{ const sy=s.y+16; lastY=Math.max(lastY,sy); out.s+=`M${busX},${sy} H${s.x} `; }));
+    out.s+=`M${n.x+CARD_W},${yb} H${busX} V${lastY} `; }
+  if(n.F) drawLines(n.F,out); if(n.M) drawLines(n.M,out);
+}
+function render(keepScroll){
+  const sl=wrap.scrollLeft, st=wrap.scrollTop;
+  tree.innerHTML=""; lines.innerHTML=""; setDims(); chart.classList.toggle("compact",!!ui.compact); syncTgl();
+  computeKekule();
+  const root=build(db.rootId,new Set());
+  measure(root); layout(root);
+  const H=[]; rowHeights(root,0,H);
+  const Y=[]; let y=PAD; for(let g=H.length-1;g>=0;g--){ Y[g]=y; y+=H[g]+VGAP; }
+  place(root,PAD,0,Y);
+  layoutW=root.w+2*PAD; layoutH=y-VGAP+PAD;
+  rootPos={x:root.x+CARD_W/2,y:root.y};
+  const out={d:"",s:""}; drawLines(root,out);
+  lines.setAttribute("width",layoutW); lines.setAttribute("height",layoutH);
+  lines.innerHTML=`<path d="${out.d}"></path><path class="sib" d="${out.s}"></path>`;
+  chart.style.width=layoutW+"px"; chart.style.height=layoutH+"px";
+  applyZoom();
+  if(keepScroll){ wrap.scrollLeft=sl; wrap.scrollTop=st; }
+}
+
+/* ===================== ZOOM / PAN ===================== */
+function applyZoom(){ const z=ui.zoom; chart.style.transform=`scale(${z})`; sizer.style.width=Math.ceil(layoutW*z)+"px"; sizer.style.height=Math.ceil(layoutH*z)+"px"; document.getElementById("zLbl").textContent=Math.round(z*100)+"%"; }
+function setZoom(z,ax,ay){ z=Math.min(2,Math.max(0.15,z)); const old=ui.zoom; if(ax==null){ ax=wrap.clientWidth/2; ay=wrap.clientHeight/2; }
+  const wx=(wrap.scrollLeft+ax)/old, wy=(wrap.scrollTop+ay)/old; ui.zoom=z; applyZoom(); wrap.scrollLeft=wx*z-ax; wrap.scrollTop=wy*z-ay; saveUi(); }
+document.getElementById("zIn").onclick=()=>setZoom(ui.zoom*1.2);
+document.getElementById("zOut").onclick=()=>setZoom(ui.zoom/1.2);
+document.getElementById("zFit").onclick=()=>{ setZoom(Math.min((wrap.clientWidth-20)/layoutW,(wrap.clientHeight-20)/layoutH,1.5)); wrap.scrollLeft=0; wrap.scrollTop=0; };
+document.getElementById("zHome").onclick=home;
+function syncTgl(){ document.getElementById("tSib").classList.toggle("on",ui.showSibs!==false); document.getElementById("tCompact").classList.toggle("on",!!ui.compact); }
+document.getElementById("tSib").onclick=()=>{ ui.showSibs=ui.showSibs===false; saveUi(); render(); requestAnimationFrame(home); };
+document.getElementById("tCompact").onclick=()=>{ ui.compact=!ui.compact; saveUi(); render(); requestAnimationFrame(home); };
+function home(){ const z=ui.zoom; wrap.scrollLeft=rootPos.x*z-wrap.clientWidth/2; wrap.scrollTop=(rootPos.y+60)*z-wrap.clientHeight+40; }
+wrap.addEventListener("wheel",e=>{ if(e.ctrlKey||e.metaKey){ e.preventDefault(); const r=wrap.getBoundingClientRect(); setZoom(ui.zoom*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top); } },{passive:false});
+let dragging=false,dragMoved=false,dsx=0,dsy=0,dsl=0,dst=0,raf=0,pendX=0,pendY=0;
+wrap.addEventListener("pointerdown",e=>{ if(e.button!==0||e.pointerType==="touch") return; if(e.target.closest("input,textarea,button,select")) return; dragging=true; dragMoved=false; dsx=e.clientX; dsy=e.clientY; dsl=wrap.scrollLeft; dst=wrap.scrollTop; });
+window.addEventListener("pointermove",e=>{ if(!dragging) return; const dx=e.clientX-dsx, dy=e.clientY-dsy;
+  if(!dragMoved&&Math.abs(dx)+Math.abs(dy)>4){ dragMoved=true; wrap.classList.add("drag"); hideTip(); }
+  if(!dragMoved) return; pendX=dsl-dx; pendY=dst-dy;
+  if(!raf) raf=requestAnimationFrame(()=>{ raf=0; wrap.scrollLeft=pendX; wrap.scrollTop=pendY; }); });
+window.addEventListener("pointerup",()=>{ if(!dragging) return; dragging=false; wrap.classList.remove("drag"); setTimeout(()=>{dragMoved=false;},0); });
+window.addEventListener("keydown",e=>{ if(document.querySelector("dialog[open]")||e.target.closest("input,textarea,select")) return; if(e.key==="+"||e.key==="=") setZoom(ui.zoom*1.2); if(e.key==="-") setZoom(ui.zoom/1.2); if(e.key==="0") home(); if(e.key==="Escape") closePanel(); });
+function hideTip(){ /* podpowiedź znika przy pierwszym przeciąganiu, ale tylko w tej sesji */ }
+document.getElementById("tipX").onclick=()=>{ document.getElementById("tip").style.display="none"; ui.tip=false; saveUi(); };
+
+/* ===================== AKCJE NA OSOBACH ===================== */
+function addParent(childId,plec){ const c=P(childId); const np=newPerson({plec,nazwisko:plec==="M"?(c.nazwisko||""):""}); if(plec==="M") c.ojciecId=np.id; else c.matkaId=np.id; const L=collapsedList(), i=L.indexOf(childId); if(i>=0){ L.splice(i,1); saveUi(); } save(); render(true); select(np.id); scrollToCard(np.id); }
+function addSibling(id){ const p=P(id); const np=newPerson({rodzenstwoOf:id,nazwisko:p.nazwisko||""}); save(); render(true); select(np.id); }
+function deletePerson(id){
+  if(id===db.rootId) return setStatus("Nie można usunąć osoby wyjściowej.");
+  const del=new Set(), stack=[id];
+  while(stack.length){ const x=stack.pop(); if(del.has(x)) continue; del.add(x); const q=P(x); if(!q) continue; if(q.ojciecId) stack.push(q.ojciecId); if(q.matkaId) stack.push(q.matkaId); sibsOf(x).forEach(s=>stack.push(s.id)); }
+  confirmDlg("Usunąć osobę?",`Usuniesz ${del.size} ${del.size===1?"osobę":"osób"} (razem z przodkami i rodzeństwem tej osoby). Źródła zostaną w bibliotece. Tego nie da się cofnąć — w razie wątpliwości najpierw zrób eksport.`,"Tak, usuń",()=>{
+    db.persons=db.persons.filter(p=>!del.has(p.id)); db.persons.forEach(p=>{ if(del.has(p.ojciecId)) p.ojciecId=null; if(del.has(p.matkaId)) p.matkaId=null; });
+    closePanel(); save(); render(true); });
+}
+function swapParents(id){ const p=P(id); [p.ojciecId,p.matkaId]=[p.matkaId,p.ojciecId]; const f=P(p.ojciecId), m=P(p.matkaId); if(f&&!f.plec) f.plec="M"; if(m&&!m.plec) m.plec="K"; save(); render(true); }
+function scrollToCard(id){ const el=tree.querySelector(`.card[data-id="${id}"]`); if(!el) return; const z=ui.zoom, x=parseFloat(el.style.left)*z, y=parseFloat(el.style.top)*z, r=wrap.getBoundingClientRect();
+  if(x<wrap.scrollLeft||x+CARD_W*z>wrap.scrollLeft+r.width||y<wrap.scrollTop||y+120*z>wrap.scrollTop+r.height) wrap.scrollTo({left:x-r.width/2+CARD_W*z/2,top:y-r.height/2,behavior:"smooth"}); }
+
+/* ===================== PANEL OSOBY ===================== */
+const panel=document.getElementById("panel");
+function select(id){ selId=id; const p=P(id); if(!p) return;
+  FIELDS.forEach(f=>{ document.getElementById("f_"+f).value=p[f]??""; });
+  document.getElementById("pTitle").textContent=nameOf(p);
+  document.getElementById("pSub").textContent=(roleTitle(p)||"")+"  ·  id "+p.id;
+  document.getElementById("aOjciec").disabled=!!p.ojciecId||!!p.rodzenstwoOf; document.getElementById("aMatka").disabled=!!p.matkaId||!!p.rodzenstwoOf;
+  document.getElementById("aRodz").disabled=!!p.rodzenstwoOf; document.getElementById("aSwap").disabled=!(p.ojciecId||p.matkaId);
+  document.getElementById("aDel").disabled=p.id===db.rootId; document.getElementById("aBranch").disabled=false;
+  renderPanelSources();
+  const wasOpen=panel.classList.contains("open"); panel.classList.add("open");
+  tree.querySelectorAll(".card.sel").forEach(e=>e.classList.remove("sel")); const el=tree.querySelector(`.card[data-id="${id}"]`); if(el) el.classList.add("sel");
+  if(!wasOpen) render(true);
+}
+function closePanel(){ if(!panel.classList.contains("open")) return; panel.classList.remove("open"); selId=null; render(true); }
+let rerenderTimer=null;
+FIELDS.forEach(f=>{ document.getElementById("f_"+f).addEventListener("input",e=>{ const p=P(selId); if(!p) return; p[f]=e.target.value; save();
+  document.getElementById("pTitle").textContent=nameOf(p); clearTimeout(rerenderTimer); rerenderTimer=setTimeout(()=>render(true),250); }); });
+function renderPanelSources(){
+  const p=P(selId), box=document.getElementById("pSrc"); box.innerHTML=""; if(!p) return;
+  if(!p.zrodla.length){ box.innerHTML='<div class="hint">Brak przypiętych źródeł. Dowód (akt, indeks, zdjęcie nagrobka, relacja) przypnij przyciskiem poniżej.</div>'; return; }
+  p.zrodla.forEach((c,i)=>{ const s=S(c.s); if(!s) return; const d=document.createElement("div"); d.className="cite";
+    d.innerHTML=`<div class="ct"><a href="#">${esc(s.tytul||"(bez tytułu)")}</a> <span class="muted">· ${esc(typLabel(s.typ))}${s.data?" · "+esc(s.data):""}${s.pliki.length?" · plików: "+s.pliki.length:""}</span></div><div class="row"><input class="cn" placeholder="co potwierdza (np. data ur., rodzice)" value="${esc(c.n)}"><input class="cp" type="number" min="0" max="100" placeholder="%" title="pewność w %" style="width:62px;flex:0 0 62px" value="${c.p??""}"><button class="small">odepnij</button></div>`;
+    d.querySelector("a").onclick=e=>{ e.preventDefault(); openSources(s.id,p.id); };
+    d.querySelector(".cn").oninput=e=>{ c.n=e.target.value; save(); };
+    d.querySelector(".cp").oninput=e=>{ const v=e.target.value; c.p=v===""?"":Math.max(0,Math.min(100,Math.round(Number(v)))); save(); clearTimeout(rerenderTimer); rerenderTimer=setTimeout(()=>render(true),300); };
+    d.querySelector("button").onclick=()=>{ p.zrodla.splice(i,1); save(); renderPanelSources(); render(true); };
+    box.appendChild(d); });
+}
+document.getElementById("aOjciec").onclick=()=>addParent(selId,"M");
+document.getElementById("aMatka").onclick=()=>addParent(selId,"K");
+document.getElementById("aRodz").onclick=()=>addSibling(selId);
+document.getElementById("aSwap").onclick=()=>swapParents(selId);
+document.getElementById("aDel").onclick=()=>deletePerson(selId);
+document.getElementById("aClose").onclick=closePanel;
+document.getElementById("aSrcAdd").onclick=()=>openSources(null,selId);
+document.getElementById("aBranch").onclick=()=>branchDialog(selId);
+
+/* ===================== DIALOGI ===================== */
+const dlg=document.getElementById("dlg");
+function modal({title,text,body,ta,taReadonly,buttons}){
+  dlg.innerHTML=""; const h=document.createElement("h3"); h.textContent=title||""; dlg.appendChild(h);
+  if(text){ const p=document.createElement("p"); p.textContent=text; dlg.appendChild(p); }
+  if(body) dlg.appendChild(body);
+  let taEl=null; if(ta!=null){ taEl=document.createElement("textarea"); taEl.className="ta"; taEl.spellcheck=false; taEl.value=ta; taEl.readOnly=!!taReadonly; dlg.appendChild(taEl); }
+  const bb=document.createElement("div"); bb.className="btns";
+  (buttons||[{t:"Zamknij"}]).forEach(b=>{ const x=document.createElement("button"); x.textContent=b.t; if(b.cls) x.className=b.cls; x.onclick=async()=>{ const r=b.fn?await b.fn(taEl):undefined; if(r!==false) dlg.close(); }; bb.appendChild(x); });
+  dlg.appendChild(bb); if(!dlg.open) dlg.showModal(); return taEl;
+}
+function confirmDlg(title,text,okLabel,fn){ modal({title,text,buttons:[{t:"Anuluj"},{t:okLabel||"OK",cls:"danger",fn}]}); }
+function setStatus(t){ document.getElementById("status").textContent=t; document.getElementById("status").title=t; }
+async function copyText(t){ try{ await navigator.clipboard.writeText(t); setStatus("Skopiowano do schowka."); return true; }catch(e){ setStatus("Nie udało się skopiować — zaznacz tekst i skopiuj ręcznie."); return false; } }
+
+/* pobieranie plików: w claude.ai przez capability „downloads”, poza nim zwykłym linkiem */
+let dlNs=null;
+try{ if(window.claude&&typeof window.claude.use==="function") window.claude.use("downloads").then(ns=>{dlNs=ns;}).catch(()=>{}); }catch(e){}
+function dataUrlToBlob(u){ const m=/^data:([^;,]*)(;base64)?,(.*)$/s.exec(u); if(!m) return new Blob([u]); const bin=m[2]?atob(m[3]):decodeURIComponent(m[3]); const a=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) a[i]=bin.charCodeAt(i); return new Blob([a],{type:m[1]||"application/octet-stream"}); }
+async function tryDownload(name,data,mime){
+  const blob=data instanceof Blob?data:new Blob([data],{type:mime||"application/json"});
+  if(dlNs){ try{ const r=await dlNs.save({filename:name,data:blob}); if(r&&r.status==="saved") setStatus("Plik zapisany: "+name); }
+    catch(e){ setStatus(e&&e.code==="declined"?"Anulowano zapis.":e&&e.code==="rejected_extension"?"Tego typu pliku nie można tu zapisać.":"Zapis nieudany — użyj „Kopiuj”."); } return; }
+  try{ const a=document.createElement("a"); a.href=URL.createObjectURL(blob); a.download=name; document.body.appendChild(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href),3000); setStatus("Pobrano: "+name); }catch(e){ setStatus("Pobieranie niedostępne — użyj „Kopiuj”."); }
+}
+
+/* ===================== EKSPORT / IMPORT ===================== */
+function treeJson(t){ return JSON.stringify(t,null,1); }
+function exportTree(t){
+  const json=treeJson(t), big=json.length>1.5e6;
+  modal({title:"Eksport drzewa: "+t.name,text:`${t.persons.length} osób, ${t.sources.length} źródeł, ${(json.length/1024).toFixed(0)} KB. Plik wczytasz z powrotem przyciskiem „Wczytaj…”.`+(big?" Plik jest duży (zawiera skany) — podgląd treści pominięto.":""),
+    ta:big?null:json,taReadonly:true,buttons:[{t:"Pobierz plik",cls:"primary",fn:()=>{ tryDownload(`${slug(t.name)}-${stamp()}.json`,json); return false; }},...(big?[]:[{t:"Kopiuj",fn:()=>{ copyText(json); return false; }}]),{t:"Zamknij"}]});
+}
+function exportAll(){ const all={app:"drzewo-rodzinne",kind:"kolekcja",version:2,exported:new Date().toISOString(),trees:sortedTrees()}; const json=JSON.stringify(all,null,1);
+  modal({title:"Kopia wszystkich drzew",text:`${all.trees.length} drzew, ${(json.length/1024).toFixed(0)} KB. Wczytanie tego pliku doda wszystkie drzewa jako nowe.`,buttons:[{t:"Pobierz plik",cls:"primary",fn:()=>{ tryDownload(`drzewa-wszystkie-${stamp()}.json`,json); return false; }},{t:"Zamknij"}]}); }
+/* ===================== EKSPORT OBRAZU (PNG) =====================
+   Rysuje na płótnie dokładnie to, co jest w drzewie (z bieżącymi opcjami: rodzeństwo, tryb zwarty,
+   zwinięte gałęzie). Pozycje słów bierzemy z układu strony, więc obraz wygląda jak ekran. */
+function cssv(n){ return getComputedStyle(document.documentElement).getPropertyValue(n).trim(); }
+function drawTreeCanvas(maxPx,title){
+  const z=ui.zoom, W=Math.ceil(layoutW), titleH=title?(ui.compact?44:56):0, H=Math.ceil(layoutH)+titleH;
+  const sc=Math.max(0.3,Math.min(3,Math.sqrt(maxPx/(W*H)),16000/W,16000/H));
+  const cv=document.createElement("canvas"); cv.width=Math.round(W*sc); cv.height=Math.round(H*sc);
+  const c=cv.getContext("2d"); c.scale(sc,sc); c.fillStyle=cssv("--bg")||"#f5f2eb"; c.fillRect(0,0,W,H);
+  const FF=getComputedStyle(document.body).fontFamily;
+  if(title){ c.fillStyle=cssv("--ink"); c.textBaseline="middle"; c.font=`650 ${ui.compact?18:22}px ${FF}`; c.fillText(title.t,PAD,titleH/2-7);
+    c.fillStyle=cssv("--muted"); c.font=`400 ${ui.compact?11:13}px ${FF}`; c.fillText(title.s,PAD,titleH/2+13); }
+  c.translate(0,titleH);
+  const lc=cssv("--line")||"#8e8676"; lines.querySelectorAll("path").forEach(pth=>{ const d=pth.getAttribute("d"); if(!d) return;
+    c.save(); c.strokeStyle=lc; c.lineWidth=parseFloat(getComputedStyle(pth).strokeWidth)||1.5; if(pth.classList.contains("sib")) c.setLineDash([4,3]); c.stroke(new Path2D(d)); c.restore(); });
+  const rr=(x,y,w,h,r)=>{ c.beginPath(); c.moveTo(x+r,y); c.arcTo(x+w,y,x+w,y+h,r); c.arcTo(x+w,y+h,x,y+h,r); c.arcTo(x,y+h,x,y,r); c.arcTo(x,y,x+w,y,r); c.closePath(); };
+  tree.querySelectorAll(".card").forEach(el=>{
+    const x=parseFloat(el.style.left), y=parseFloat(el.style.top), w=el.offsetWidth, h=el.offsetHeight, cs=getComputedStyle(el), R=el.getBoundingClientRect();
+    const rad=parseFloat(cs.borderTopLeftRadius)||8, bw=parseFloat(cs.borderTopWidth)||1.5;
+    c.save(); c.shadowColor="rgba(0,0,0,.08)"; c.shadowBlur=3; c.shadowOffsetY=1; c.fillStyle=cs.backgroundColor; rr(x,y,w,h,rad); c.fill(); c.restore();
+    c.lineWidth=bw; c.strokeStyle=cs.borderTopColor; rr(x+bw/2,y+bw/2,w-bw,h-bw,rad); c.stroke();
+    const rel=r=>({l:x+(r.left-R.left)/z,t:y+(r.top-R.top)/z,r:x+(r.right-R.left)/z,b:y+(r.bottom-R.top)/z});
+    el.querySelectorAll(".badge").forEach(b=>{ const q=rel(b.getBoundingClientRect()); c.fillStyle=getComputedStyle(b).backgroundColor; rr(q.l,q.t,q.r-q.l,q.b-q.t,3); c.fill(); });
+    const tw=document.createTreeWalker(el,NodeFilter.SHOW_TEXT,{acceptNode:n=>n.parentElement.closest(".acts,.col")||!n.textContent.trim()?NodeFilter.FILTER_REJECT:NodeFilter.FILTER_ACCEPT});
+    const rg=document.createRange(); let tn;
+    while((tn=tw.nextNode())){
+      const pe=tn.parentElement, ps=getComputedStyle(pe); if(ps.display==="none"||ps.visibility==="hidden") continue;
+      c.font=`${ps.fontStyle} ${ps.fontWeight} ${ps.fontSize} ${ps.fontFamily}`; c.fillStyle=ps.color; c.textBaseline="middle"; if("letterSpacing" in c) c.letterSpacing=ps.letterSpacing==="normal"?"0px":ps.letterSpacing; const up=ps.textTransform==="uppercase";
+      const box=pe.closest(".ln,.nm,.badge,.role>span")||el, B=rel(box.getBoundingClientRect()), clipR=Math.min(B.r,x+w-4);
+      const txt=tn.textContent, re=/\S+/g, U=t=>up?t.toLocaleUpperCase("pl"):t; let m, cut=false;
+      while((m=re.exec(txt))&&!cut){ rg.setStart(tn,m.index); rg.setEnd(tn,m.index+m[0].length);
+        const q=rel(rg.getBoundingClientRect()); if(q.r-q.l<=0) continue;
+        if(q.t>=B.b-1){ cut=true; break; }
+        if(q.r>clipR+0.5){ const ell="…"; let s=U(m[0]); while(s.length&&q.l+c.measureText(s+ell).width>clipR) s=s.slice(0,-1);
+          c.fillText(s+ell,q.l,(q.t+q.b)/2); cut=true; break; }
+        c.fillText(U(m[0]),q.l,(q.t+q.b)/2); }
+    }
+  });
+  return cv;
+}
+function imageDialog(){
+  const sp=P(selId), anchor=sp&&sp.rodzenstwoOf?P(sp.rodzenstwoOf):sp;
+  const body=document.createElement("div");
+  body.innerHTML=`<label>Zakres<select id="imScope"><option value="all">Całe drzewo (od: ${esc(nameOf(P(db.rootId),true))})</option>${anchor&&anchor.id!==db.rootId?`<option value="sel">Przodkowie wybranej osoby: ${esc(nameOf(anchor,true))}</option>`:""}</select></label>
+  <label style="margin-top:8px">Rozdzielczość<select id="imSize"><option value="12e6">Na telefon (do ok. 12 Mpx, lżejszy plik)</option><option value="40e6">Duża (do ok. 40 Mpx, do powiększania i druku)</option></select></label>
+  <label style="flex-direction:row;align-items:center;gap:8px;margin-top:8px"><input type="checkbox" id="imTitle" checked style="width:auto"> tytuł i data na górze</label>
+  <p class="muted" style="font-size:12px;margin-top:8px">Obraz uwzględnia bieżący wygląd: ${ui.showSibs===false?"bez rodzeństwa":"z rodzeństwem"}, ${ui.compact?"tryb zwarty":"zwykłe karty"}, zwinięte gałęzie pozostają zwinięte. Zmień przyciski na pasku, jeśli chcesz inaczej.</p><p id="imInfo" style="font-size:12px"></p>`;
+  let cache=null;
+  const make=async()=>{
+    const scope=body.querySelector("#imScope").value, max=Number(body.querySelector("#imSize").value), keep=db.rootId, sl=wrap.scrollLeft, st=wrap.scrollTop;
+    const key=[scope,max,body.querySelector("#imTitle").checked].join("|"); if(cache&&cache.key===key) return cache.f;
+    let cv;
+    try{ if(scope==="sel"&&anchor){ db.rootId=anchor.id; render(); }
+      const root=P(db.rootId), dt=new Date().toLocaleDateString("pl-PL");
+      const title=body.querySelector("#imTitle").checked?{t:scope==="sel"?"Przodkowie: "+nameOf(root,true):db.name,s:`Drzewo genealogiczne · stan na ${dt}`}:null;
+      cv=drawTreeCanvas(max,title);
+    } finally { if(db.rootId!==keep){ db.rootId=keep; render(); wrap.scrollLeft=sl; wrap.scrollTop=st; } }
+    const blob=await new Promise(r=>cv.toBlob(r,"image/png"));
+    const name=`${slug(scope==="sel"?"przodkowie-"+nameOf(anchor,true):db.name)}-${stamp()}.png`;
+    body.querySelector("#imInfo").textContent=`${cv.width} × ${cv.height} px, ${(blob.size/1048576).toFixed(1)} MB.`;
+    cache={key,f:new File([blob],name,{type:"image/png"})}; return cache.f;
+  };
+  modal({title:"Obraz drzewa (PNG)",text:"Plik graficzny do wysłania wiadomością — na telefonie otworzy się jak zdjęcie, można go powiększać.",body,buttons:[
+    {t:"Pobierz",fn:async()=>{ const f=await make(); tryDownload(f.name,f,"image/png"); return false; }},
+    {t:"Wyślij…",cls:"primary",fn:async()=>{ const f=await make();
+      try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:f.name}); setStatus("Udostępniono obraz."); return false; } }catch(e){ if(e&&e.name==="AbortError") return false;
+        if(e&&e.name==="NotAllowedError"){ setStatus("Obraz jest gotowy — kliknij „Wyślij…” jeszcze raz."); body.querySelector("#imInfo").textContent+=" Gotowe — kliknij „Wyślij…” ponownie."; return false; } }
+      tryDownload(f.name,f,"image/png"); setStatus("Ta przeglądarka nie umie wysłać obrazu bezpośrednio — plik pobrano, wyślij go jako załącznik."); return false; }},
+    {t:"Zamknij"}]});
+}
+document.getElementById("btnExport").onclick=()=>{
+  const m=document.createElement("div"); m.className="menu";
+  const item=(t,s,fn,dis)=>{ const b=document.createElement("button"); b.innerHTML=`${esc(t)}<small>${esc(s)}</small>`; b.disabled=!!dis; b.onclick=()=>{ dlg.close(); fn(); }; m.appendChild(b); };
+  const sp=P(selId);
+  item("Obraz drzewa — PNG","Plik graficzny z bieżącym wyglądem drzewa, do wysłania wiadomością na telefon.",imageDialog);
+  item("Całe drzewo — JSON","Bieżące drzewo „"+db.name+"” ze źródłami i skanami. Do archiwum lub przekazania.",()=>exportTree(db));
+  item("Drzewo od wybranej osoby — plik, link, nowe drzewo",sp?"Korzeń: "+nameOf(sp,true)+(sp.rodzenstwoOf?" (rodzeństwo)":""):"Najpierw kliknij osobę w drzewie, potem wróć tutaj.",()=>branchDialog(selId),!sp);
+  item("Wszystkie drzewa — JSON","Kopia zapasowa wszystkich drzew z tej przeglądarki w jednym pliku.",exportAll);
+  item("GEDCOM","Format genealogiczny (MyHeritage, Ancestry, Gramps) — razem ze źródłami.",exportGedcom);
+  item("Podgląd tekstowy","Czytelna lista osób pokoleniami, do wklejenia w wiadomość.",textPreview);
+  modal({title:"Eksport",body:m,buttons:[{t:"Zamknij"}]});
+};
+/* Drzewo od dowolnej osoby. Dla rodzeństwa (rodzenstwoOf) rodzicami nowego korzenia stają się rodzice
+   osoby z linii prostej, a ona sama i reszta rodzeństwa zostają jego rodzeństwem. */
+function extractBranch(rootPid,withSibs){
+  const r=P(rootPid); const anchor=r&&r.rodzenstwoOf?P(r.rodzenstwoOf):null;
+  const pf=anchor?anchor.ojciecId:r.ojciecId, pm=anchor?anchor.matkaId:r.matkaId;
+  const keep=new Set([rootPid]), stack=[pf,pm].filter(Boolean);
+  while(stack.length){ const x=stack.pop(); if(keep.has(x)) continue; const p=P(x); if(!p) continue; keep.add(x); if(p.ojciecId) stack.push(p.ojciecId); if(p.matkaId) stack.push(p.matkaId); }
+  const ownSibs=anchor?[anchor,...sibsOf(anchor.id).filter(s=>s.id!==rootPid)]:sibsOf(rootPid);
+  if(withSibs){ [...keep].forEach(id=>{ if(id!==rootPid) sibsOf(id).forEach(s=>keep.add(s.id)); }); ownSibs.forEach(s=>keep.add(s.id)); }
+  const persons=db.persons.filter(p=>keep.has(p.id)).map(p=>JSON.parse(JSON.stringify(p)));
+  const own=new Set(ownSibs.map(s=>s.id));
+  persons.forEach(p=>{
+    if(p.id===rootPid){ p.rodzenstwoOf=null; p.ojciecId=pf||null; p.matkaId=pm||null; }
+    else if(own.has(p.id)){ p.rodzenstwoOf=rootPid; p.ojciecId=null; p.matkaId=null; }
+  });
+  const sids=new Set(); persons.forEach(p=>p.zrodla.forEach(c=>sids.add(c.s)));
+  const sources=db.sources.filter(s=>sids.has(s.id)).map(s=>JSON.parse(JSON.stringify(s)));
+  return normalize({version:2,app:"drzewo-rodzinne",id:uid(),name:"Drzewo: "+nameOf(r,true),rootId:rootPid,persons,sources,zrodloDrzewa:db.name,created:new Date().toISOString(),updated:new Date().toISOString()});
+}
+/* link z danymi: JSON → deflate → base64url w części #d= adresu (dane nie trafiają na żaden serwer) */
+function b64u(bytes){ let s=""; for(let i=0;i<bytes.length;i+=0x8000) s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
+function unb64u(t){ const s=atob(t.replace(/-/g,"+").replace(/_/g,"/")); const a=new Uint8Array(s.length); for(let i=0;i<s.length;i++) a[i]=s.charCodeAt(i); return a; }
+async function packTree(t,lite){
+  const c=JSON.parse(JSON.stringify(t)); c.sources.forEach(s=>{ s.pliki=[]; if(lite) s.tresc=""; });
+  const st=new Blob([JSON.stringify(c)]).stream().pipeThrough(new CompressionStream("deflate-raw"));
+  return b64u(new Uint8Array(await new Response(st).arrayBuffer()));
+}
+async function unpackTree(code){
+  const st=new Blob([unb64u(code)]).stream().pipeThrough(new DecompressionStream("deflate-raw"));
+  return JSON.parse(await new Response(st).text());
+}
+function linkBase(){ return ui.linkBase||(location.origin+location.pathname); }
+async function shareFile(t){
+  const f=new File([treeJson(t)],`${slug(t.name)}-${stamp()}.json`,{type:"application/json"});
+  try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:t.name,text:"Drzewo genealogiczne — otwórz w aplikacji Drzewo rodzinne (Import)."}); setStatus("Udostępniono plik."); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
+  tryDownload(f.name,f); setStatus("Ta przeglądarka nie umie wysłać pliku bezpośrednio — plik pobrano, wyślij go jako załącznik.");
+}
+function branchDialog(pid){
+  const p=P(pid); if(!p) return setStatus("Najpierw kliknij osobę w drzewie.");
+  const sib=!!p.rodzenstwoOf;
+  const body=document.createElement("div"); body.innerHTML=`<label style="flex-direction:row;align-items:center;gap:8px;margin-bottom:6px"><input type="checkbox" id="brSib" checked style="width:auto"> z rodzeństwem (osoby i przodków)</label><label>Nazwa nowego drzewa<input id="brName"></label><p id="brInfo" style="margin-top:8px"></p>
+  <details style="margin-top:6px"><summary>Link z danymi</summary>
+   <label style="flex-direction:row;align-items:center;gap:8px;margin:6px 0"><input type="checkbox" id="brLite" style="width:auto"> bez surowej treści źródeł (krótszy link)</label>
+   <label>Adres aplikacji<input id="brBase"></label>
+   <p class="muted" style="font-size:12px">Odbiorca otwiera link i zatwierdza dodanie drzewa. Dane są w samym linku (po znaku #), nie na serwerze. Załączniki-zdjęcia nie są przenoszone — do pełnej kopii wyślij plik.</p>
+   <textarea id="brLink" class="ta" readonly style="height:70px"></textarea>
+   <div class="btns" style="justify-content:flex-start"><button id="brMk">Utwórz link</button><button id="brCp">Kopiuj link</button></div></details>`;
+  const cur=()=>{ const t=extractBranch(pid,body.querySelector("#brSib").checked); t.name=body.querySelector("#brName").value||t.name; return t; };
+  const upd=()=>{ const t=cur(); body.querySelector("#brInfo").textContent=`Drzewo obejmie ${t.persons.length} osób i ${t.sources.length} źródeł. Korzeń: ${nameOf(p,true)}${sib?" (rodzicami będą rodzice "+nameOf(P(p.rodzenstwoOf),true)+")":""}.`; body.querySelector("#brLink").value=""; return t; };
+  modal({title:(sib?"Drzewo od: ":"Gałąź od: ")+nameOf(p,true),text:"Nowe drzewo z tą osobą jako korzeniem — oryginał zostaje bez zmian.",body,buttons:[
+    {t:"Pobierz JSON",fn:()=>{ const t=cur(); tryDownload(`${slug(t.name)}-${stamp()}.json`,treeJson(t)); return false; }},
+    {t:"Wyślij plik…",fn:async()=>{ await shareFile(cur()); return false; }},
+    {t:"Zapisz jako nowe drzewo",cls:"primary",fn:async()=>{ const t=cur(); await addTree(t,true); setStatus("Utworzono drzewo „"+t.name+"”."); }},
+    {t:"Anuluj"}]});
+  body.querySelector("#brName").value=(sib?"Drzewo: ":"Gałąź: ")+nameOf(p,true);
+  body.querySelector("#brBase").value=linkBase();
+  body.querySelector("#brBase").onchange=e=>{ ui.linkBase=e.target.value.trim().replace(/#.*$/,""); saveUi(); };
+  body.querySelector("#brSib").onchange=upd; body.querySelector("#brName").oninput=()=>{ body.querySelector("#brLink").value=""; };
+  body.querySelector("#brLite").onchange=()=>{ body.querySelector("#brLink").value=""; };
+  body.querySelector("#brMk").onclick=async()=>{ if(typeof CompressionStream==="undefined") return setStatus("Ta przeglądarka nie obsługuje kompresji — wyślij plik.");
+    const code=await packTree(cur(),body.querySelector("#brLite").checked); const url=(body.querySelector("#brBase").value.trim()||linkBase()).replace(/#.*$/,"")+"#d="+code;
+    body.querySelector("#brLink").value=url; setStatus(`Link gotowy (${Math.round(url.length/1024)} KB)`+(url.length>60000?" — długi; komunikatory mogą go uciąć, lepiej wyślij plik.":".")); };
+  body.querySelector("#brCp").onclick=async()=>{ if(!body.querySelector("#brLink").value) await body.querySelector("#brMk").onclick(); const v=body.querySelector("#brLink").value; if(v) copyText(v); };
+  upd();
+}
+/* otwarcie linku z danymi */
+window.addEventListener("hashchange",()=>importFromHash());
+async function importFromHash(){
+  const m=/^#d=([A-Za-z0-9_-]+)$/.exec(location.hash||""); if(!m) return;
+  try{ history.replaceState(null,"",location.pathname+location.search); }catch(e){}
+  let t; try{ t=normalize(await unpackTree(m[1])); }catch(e){ return setStatus("Link z danymi jest uszkodzony lub ucięty."); }
+  const ex=trees.get(t.id);
+  modal({title:"Drzewo z linku",text:`„${t.name}” — ${t.persons.length} osób, ${t.sources.length} źródeł.`+(ex?" To drzewo już masz — zostanie dodane jako kopia.":""),buttons:[
+    {t:"Anuluj"},{t:"Dodaj drzewo",cls:"primary",fn:async()=>{ if(ex) t.id=uid(); await addTree(t,true); setStatus("Dodano drzewo „"+t.name+"”."); }}]});
+}
+document.getElementById("btnImport").onclick=()=>{
+  const body=document.createElement("div"); body.innerHTML=`<p>Wybierz plik JSON (pojedyncze drzewo, gałąź albo kopię wszystkich drzew) lub wklej jego treść poniżej.</p><button id="impPick">Wybierz plik…</button> <span id="impName" class="muted"></span>`;
+  let picked=null;
+  const ta=modal({title:"Wczytaj drzewo",body,ta:"",buttons:[{t:"Anuluj"},{t:"Zastąp bieżące drzewo",cls:"danger",fn:t=>doImport(picked??t.value,"replace")},{t:"Wczytaj jako nowe",cls:"primary",fn:t=>doImport(picked??t.value,"new")}]});
+  ta.placeholder="…lub wklej tutaj treść pliku JSON";
+  fetchPakiet().then(r=>r?r.text():null).then(t=>{ if(!t) return; let o; try{ o=JSON.parse(t); }catch(e){ return; }
+    const n=o.kind==="kolekcja"?(o.trees||[]).length+" drzew":"„"+(o.name||"drzewo")+"” ("+((o.persons||[]).length)+" osób, "+((o.sources||[]).length)+" źródeł)";
+    const b=document.createElement("div"); b.style.margin="10px 0"; b.innerHTML=`<p style="margin:0 0 6px">Na serwerze jest dołączony plik: ${esc(n)}.</p>`;
+    const x=document.createElement("button"); x.className="primary"; x.id="impServer"; x.textContent="Wczytaj plik z serwera jako nowe drzewo"; x.onclick=async()=>{ if(await doImport(t,"new")!==false) dlg.close(); };
+    b.appendChild(x); body.appendChild(b); }).catch(()=>{});
+  body.querySelector("#impPick").onclick=()=>{ const fi=document.getElementById("fileIn"); fi.value=""; fi.onchange=()=>{ const f=fi.files[0]; if(!f) return; const r=new FileReader(); r.onload=()=>{ picked=r.result; body.querySelector("#impName").textContent=f.name+" ("+(f.size/1024).toFixed(0)+" KB)"; ta.value=r.result.length<300000?r.result:"(plik wczytany — "+(r.result.length/1024).toFixed(0)+" KB)"; }; r.readAsText(f); }; fi.click(); };
+};
+async function doImport(txt,mode){
+  let o; try{ o=JSON.parse(txt); }catch(e){ setStatus("To nie jest poprawny JSON: "+e.message); return false; }
+  const list=o&&o.kind==="kolekcja"&&Array.isArray(o.trees)?o.trees:[o];
+  if(!list.every(t=>t&&Array.isArray(t.persons))){ setStatus("Plik nie wygląda na drzewo z tej aplikacji."); return false; }
+  if(mode==="replace"){ if(list.length!==1){ setStatus("Kopię wielu drzew można wczytać tylko jako nowe."); return false; }
+    const t=normalize(list[0]); t.id=db.id; trees.set(t.id,t); db=t; closePanel(); await storePut(t); refreshTreeSel(); render(); home(); setStatus("Zastąpiono bieżące drzewo ("+t.persons.length+" osób)."); return true; }
+  let last=null; for(const raw of list){ const t=normalize(raw); if(trees.has(t.id)) t.id=uid(); if(!raw.name) t.name="Import "+stamp(); await addTree(t,false); last=t; }
+  if(last) switchTree(last.id); setStatus("Wczytano "+list.length+" "+(list.length===1?"drzewo":"drzew")+"."); return true;
+}
+
+/* ===================== MENEDŻER DRZEW ===================== */
+document.getElementById("btnTrees").onclick=treeManager;
+function treeManager(){
+  const body=document.createElement("div"); body.className="trees";
+  sortedTrees().forEach(t=>{ const r=document.createElement("div"); r.className="tr"+(t.id===db.id?" cur":"");
+    r.innerHTML=`<input value="${esc(t.name)}" title="Kliknij, aby zmienić nazwę"><div class="b"><button class="small o">Otwórz</button><button class="small c">Duplikuj</button><button class="small e">Eksport</button><button class="small danger d">Usuń</button></div><div class="meta">${t.persons.length} osób · ${t.sources.length} źródeł · zmiana: ${esc((t.updated||"").slice(0,16).replace("T"," "))}${t.id===db.id?" · <b>otwarte</b>":""}</div>`;
+    r.querySelector("input").onchange=async e=>{ t.name=e.target.value.trim()||t.name; await storePut(t); refreshTreeSel(); setStatus("Zmieniono nazwę na „"+t.name+"”."); };
+    r.querySelector(".o").onclick=()=>{ dlg.close(); switchTree(t.id); };
+    r.querySelector(".c").onclick=async()=>{ const c=normalize(JSON.parse(JSON.stringify(t))); c.id=uid(); c.name=t.name+" — kopia"; await addTree(c,false); treeManager(); };
+    r.querySelector(".e").onclick=()=>exportTree(t);
+    r.querySelector(".d").onclick=()=>confirmDlg("Usunąć drzewo „"+t.name+"”?","Drzewo zniknie z tej przeglądarki. Jeśli nie masz jego eksportu, zrób go najpierw.","Usuń drzewo",async()=>{ trees.delete(t.id); await storeDel(t.id); if(!trees.size){ const s=seed("Moje drzewo"); trees.set(s.id,s); await storePut(s); } if(t.id===db.id) switchTree(sortedTrees()[0].id); else refreshTreeSel(); });
+    body.appendChild(r); });
+  modal({title:"Drzewa w tej przeglądarce",text:"Dane są zapisane lokalnie w tej przeglądarce (IndexedDB). Na innym komputerze przenieś je eksportem JSON.",body,buttons:[
+    {t:"+ Nowe puste drzewo",fn:async()=>{ await addTree(seed("Nowe drzewo"),true); }},
+    {t:"Eksportuj wszystkie",fn:()=>{ exportAll(); return false; }},{t:"Zamknij",cls:"primary"}]});
+}
+
+/* ===================== ŹRÓDŁA ===================== */
+const srcDlg=document.getElementById("srcDlg"); let srcSel=null, srcFor=null;
+const srcT=document.getElementById("srcT"); SRC_TYPES.forEach(([v,l])=>{ const o=document.createElement("option"); o.value=v; o.textContent=l; srcT.appendChild(o); });
+document.getElementById("btnSources").onclick=()=>openSources(null,null);
+document.getElementById("srcClose").onclick=()=>{ srcDlg.close(); };
+srcDlg.addEventListener("close",()=>{ if(selId) renderPanelSources(); render(true); });
+document.getElementById("srcNew").onclick=()=>{ const s=newSource({}); if(srcFor){ const p=P(srcFor); if(p&&!p.zrodla.some(c=>c.s===s.id)) p.zrodla.push({s:s.id,n:""}); } save(); srcSel=s.id; renderSrcList(); renderSrcEdit(); const t=document.getElementById("s_tytul"); if(t) t.focus(); };
+document.getElementById("srcQ").oninput=renderSrcList; srcT.onchange=renderSrcList;
+function openSources(sid,forPid){ srcSel=sid; srcFor=forPid||null; const p=srcFor?P(srcFor):null;
+  document.getElementById("srcFor").textContent=p?"— przypinanie do: "+nameOf(p,true)+" (wybierz z listy lub utwórz nowe)":"";
+  document.getElementById("srcQ").value=""; srcT.value=""; renderSrcList(); renderSrcEdit(); if(!srcDlg.open) srcDlg.showModal(); }
+function renderSrcList(){
+  const q=document.getElementById("srcQ").value.trim().toLowerCase(), ty=srcT.value, box=document.getElementById("srcItems"); box.innerHTML="";
+  const p=srcFor?P(srcFor):null;
+  const list=db.sources.filter(s=>(!ty||s.typ===ty)&&(!q||[s.tytul,s.tresc,s.sygnatura,s.miejsce,s.archiwum,s.uwagi,s.data].join(" ").toLowerCase().includes(q)))
+    .sort((a,b)=>{ const pa=p&&p.zrodla.some(c=>c.s===a.id)?0:1, pb=p&&p.zrodla.some(c=>c.s===b.id)?0:1; return pa-pb||String(a.data||"").localeCompare(String(b.data||""),"pl",{numeric:true})||(a.tytul||"").localeCompare(b.tytul||"","pl",{numeric:true}); });
+  if(!list.length){ box.innerHTML='<div class="hint" style="padding:12px">'+(db.sources.length?"Brak wyników.":"Biblioteka źródeł jest pusta. Dodaj pierwsze źródło przyciskiem „+ Nowe źródło”.")+"</div>"; return; }
+  list.forEach(s=>{ const d=document.createElement("div"); d.className="si"+(s.id===srcSel?" on":""); const n=citersOf(s.id).length, pinned=p&&p.zrodla.some(c=>c.s===s.id);
+    d.innerHTML=`<div class="t">${esc(s.tytul||"(bez tytułu)")}</div><div class="m">${esc(typLabel(s.typ))}${s.data?" · "+esc(s.data):""}${s.miejsce?" · "+esc(s.miejsce):""} · osób: ${n}${s.pliki.length?" · plików: "+s.pliki.length:""}</div>${pinned?'<div class="pin">✓ przypięte do wybranej osoby</div>':""}`;
+    d.onclick=()=>{ srcSel=s.id; renderSrcList(); renderSrcEdit(); }; box.appendChild(d); });
+}
+function renderSrcEdit(){
+  const box=document.getElementById("srcEdit"), s=srcSel!=null?S(srcSel):null; box.innerHTML="";
+  if(!s){ box.innerHTML='<div class="hint">Wybierz źródło z listy albo dodaj nowe.<br><br>Źródło to dowód: akt (lub jego indeks z Geneteki), skan, zdjęcie nagrobka, odpis z USC, relacja członka rodziny. W polu „Treść” trzymaj surowe dane dokładnie tak, jak w oryginale — to pozwala później zweryfikować każdy wpis w drzewie.</div>'; return; }
+  const p=srcFor?P(srcFor):null, pinned=p&&p.zrodla.some(c=>c.s===s.id);
+  box.innerHTML=`
+    ${p?`<div class="actions" style="margin-top:0"><button class="${pinned?"":"primary"}" id="s_pin">${pinned?"Odepnij od: ":"Przypnij do: "}${esc(nameOf(p,true))}</button></div>`:""}
+    <div class="two"><label>Typ<select class="f" id="s_typ">${SRC_TYPES.map(([v,l])=>`<option value="${v}"${v===s.typ?" selected":""}>${esc(l)}</option>`).join("")}</select></label><label>Data / rok<input id="s_data" placeholder="np. 1894 albo 15.11.2025"></label></div>
+    <label>Tytuł<input id="s_tytul" placeholder="np. Akt urodzenia 61/1894 — Feliks Sobczyk"></label>
+    <div class="two"><label>Miejsce / parafia<input id="s_miejsce"></label><label>Sygnatura / nr aktu<input id="s_sygnatura" placeholder="np. akt 61"></label></div>
+    <label>Archiwum / repozytorium<input id="s_archiwum" placeholder="np. Geneteka; AP Kielce; USC Włoszczowa; zbiory rodzinne"></label>
+    <label>Adres (URL)<input id="s_url" placeholder="https://…"></label>
+    <div id="s_urlLink" class="hint"></div>
+    <label>Treść — surowe dane / transkrypcja<textarea class="mono" id="s_tresc" placeholder="Wklej wiersz z indeksu lub przepisz dokument słowo w słowo."></textarea></label>
+    <label>Uwagi badawcze<textarea id="s_uwagi" placeholder="wiarygodność, rozbieżności, co jeszcze sprawdzić"></textarea></label>
+    <div><div class="muted" style="font-size:12px;margin-bottom:4px">Pliki (skany, zdjęcia, PDF)</div><div class="files" id="s_files"></div><div class="actions"><button id="s_add">+ dodaj pliki</button><span class="hint">Zdjęcia są zmniejszane do 1800 px, aby nie przepełnić pamięci przeglądarki.</span></div></div>
+    <div><div class="muted" style="font-size:12px;margin-bottom:4px">Osoby, przy których źródło jest przypięte</div><div class="plist" id="s_people"></div></div>
+    <div class="actions"><button class="danger" id="s_del">Usuń źródło</button></div>`;
+  ["tytul","data","miejsce","sygnatura","archiwum","url","tresc","uwagi"].forEach(f=>{ const el=box.querySelector("#s_"+f); el.value=s[f]||""; el.oninput=()=>{ s[f]=el.value; save(); if(f==="url") urlLink(); }; el.onchange=()=>renderSrcList(); });
+  box.querySelector("#s_typ").onchange=e=>{ s.typ=e.target.value; save(); renderSrcList(); };
+  const urlLink=()=>{ const u=s.url.trim(); box.querySelector("#s_urlLink").innerHTML=/^https?:\/\//.test(u)?`<a href="${esc(u)}" target="_blank" rel="noopener">otwórz adres w nowej karcie ↗</a>`:""; }; urlLink();
+  if(p) box.querySelector("#s_pin").onclick=()=>{ if(pinned) p.zrodla=p.zrodla.filter(c=>c.s!==s.id); else p.zrodla.push({s:s.id,n:""}); save(); renderSrcList(); renderSrcEdit(); };
+  const fb=box.querySelector("#s_files");
+  if(!s.pliki.length) fb.innerHTML='<span class="hint">brak plików</span>';
+  s.pliki.forEach((f,i)=>{ const d=document.createElement("div"); d.className="file"; const isImg=/^image\//.test(f.mime);
+    d.innerHTML=`${isImg?`<img src="${f.data}" alt="">`:`<div style="height:110px;display:flex;align-items:center;justify-content:center;background:#f3f0e8;border-radius:4px">${esc((f.mime.split("/")[1]||"plik").toUpperCase())}</div>`}<div class="fn" title="${esc(f.name)}">${esc(f.name)}</div><div class="fb"><button class="small sv">Zapisz</button><button class="small danger rm">Usuń</button></div>`;
+    if(isImg) d.querySelector("img").onclick=()=>viewImage(f);
+    d.querySelector(".sv").onclick=()=>tryDownload(f.name,dataUrlToBlob(f.data));
+    d.querySelector(".rm").onclick=()=>{ s.pliki.splice(i,1); save(); renderSrcEdit(); renderSrcList(); };
+    fb.appendChild(d); });
+  box.querySelector("#s_add").onclick=()=>{ const ai=document.getElementById("attIn"); ai.value=""; ai.onchange=()=>addFiles(s,[...ai.files]); ai.click(); };
+  const pl=box.querySelector("#s_people"); const cit=citersOf(s.id);
+  if(!cit.length) pl.innerHTML='<span class="hint">nieprzypięte do nikogo</span>';
+  cit.forEach(q=>{ const b=document.createElement("button"); const c=q.zrodla.find(x=>x.s===s.id); b.textContent=nameOf(q,true)+(c&&c.n?" — "+c.n:"")+(c&&c.p!==""&&c.p!=null?" ("+c.p+"%)":""); b.title="Pokaż osobę w drzewie"; b.onclick=()=>{ srcDlg.close(); select(q.id); scrollToCard(q.id); }; pl.appendChild(b); });
+  box.querySelector("#s_del").onclick=()=>{ srcDlg.close(); confirmDlg("Usunąć źródło?",`„${s.tytul||"(bez tytułu)"}” zostanie usunięte i odpięte od ${cit.length} osób.`,"Usuń źródło",()=>{ db.sources=db.sources.filter(x=>x.id!==s.id); db.persons.forEach(q=>{ q.zrodla=q.zrodla.filter(c=>c.s!==s.id); }); save(); srcSel=null; if(selId) renderPanelSources(); render(true); }); };
+}
+function readAsDataURL(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(f); }); }
+async function downscale(f,max,q){ const url=await readAsDataURL(f); return await new Promise(res=>{ const img=new Image(); img.onload=()=>{ const k=Math.min(1,max/Math.max(img.width,img.height)); if(k>=1&&f.size<700000){ res(url); return; } const c=document.createElement("canvas"); c.width=Math.round(img.width*k); c.height=Math.round(img.height*k); const g=c.getContext("2d"); g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(img,0,0,c.width,c.height); try{ res(c.toDataURL("image/jpeg",q)); }catch(e){ res(url); } }; img.onerror=()=>res(url); img.src=url; }); }
+async function addFiles(s,files){ setStatus("Dodaję pliki…");
+  for(const f of files){ try{ let data, mime=f.type||"application/octet-stream", name=f.name;
+    if(/^image\/(jpeg|png|webp|gif|bmp)/.test(mime)){ data=await downscale(f,1800,0.82); if(data.startsWith("data:image/jpeg")&&!/^image\/jpeg/.test(mime)){ mime="image/jpeg"; name=name.replace(/\.\w+$/,"")+".jpg"; } }
+    else { if(f.size>10e6){ setStatus("Pominięto „"+f.name+"” — ponad 10 MB."); continue; } data=await readAsDataURL(f); }
+    s.pliki.push({name,mime,data,dodano:stamp()}); }catch(e){ setStatus("Nie udało się dodać „"+f.name+"”."); } }
+  save(); renderSrcEdit(); renderSrcList(); setStatus("Dodano pliki: "+files.length+"."); }
+const imgDlg=document.getElementById("imgDlg"); let imgCur=null;
+function viewImage(f){ imgCur=f; document.getElementById("imgFull").src=f.data; imgDlg.showModal(); }
+document.getElementById("imgClose").onclick=()=>imgDlg.close();
+document.getElementById("imgFull").onclick=()=>imgDlg.close();
+document.getElementById("imgSave").onclick=()=>{ if(imgCur) tryDownload(imgCur.name,dataUrlToBlob(imgCur.data)); };
+
+/* ===================== PODGLĄD TEKSTOWY, GEDCOM ===================== */
+function textPreview(){
+  const out=[], line=p=>{ const b=[nameOf(p,true)]; if(p.urData||p.urMiejsce) b.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", ")); if(p.zgData||p.zgMiejsce) b.push("† "+[p.zgData,p.zgMiejsce].filter(Boolean).join(", ")); if(p.zam) b.push("zam. "+p.zam); if(p.poch) b.push("poch. "+p.poch); if(p.lrodz!==""&&p.lrodz!=null) b.push("rodzeństwa: "+p.lrodz); if(p.zawod) b.push(p.zawod); if(p.zrodla.length) b.push("źródła: "+p.zrodla.map(c=>{ const s=S(c.s); return s?(s.tytul||"#"+s.id)+(c.p!==""&&c.p!=null?" ["+c.p+"%]":""):""; }).filter(Boolean).join(" | ")); if(p.uwagi) b.push("["+p.uwagi.replace(/\n+/g," ")+"]"); return b.join("; "); };
+  const seen=new Set(); const walk=(id,ind)=>{ const p=P(id); if(!p||seen.has(id)) return; seen.add(id); out.push(ind+(kekule.get(p.id)?"["+kekule.get(p.id)+"] ":"")+(roleOf(p)?roleOf(p)+": ":"")+line(p)); sibsOf(id).forEach(s=>out.push(ind+"   ~ "+(roleOf(s)||"rodzeństwo")+": "+line(s))); if(p.ojciecId) walk(p.ojciecId,ind+"  "); else out.push(ind+"  ojciec: ?"); if(p.matkaId) walk(p.matkaId,ind+"  "); else out.push(ind+"  matka: ?"); };
+  walk(db.rootId,""); const t=out.join("\n");
+  modal({title:"Podgląd tekstowy",text:"Czytelna wersja drzewa — można ją wkleić do wiadomości.",ta:t,taReadonly:true,buttons:[{t:"Kopiuj",cls:"primary",fn:()=>{ copyText(t); return false; }},{t:"Pobierz .txt",fn:()=>{ tryDownload(`${slug(db.name)}-${stamp()}.txt`,t,"text/plain"); return false; }},{t:"Zamknij"}]});
+}
+function exportGedcom(){
+  const g=s=>String(s||"").replace(/\r?\n/g," ").trim();
+  const L=["0 HEAD","1 SOUR DrzewoRodzinne","2 VERS 2","1 GEDC","2 VERS 5.5.1","2 FORM LINEAGE-LINKED","1 CHAR UTF-8"];
+  const fams=new Map(); const famKey=(f,m)=>`${f||0}_${m||0}`;
+  db.persons.forEach(p=>{ let f=p.ojciecId,m=p.matkaId; if(p.rodzenstwoOf){ const s=P(p.rodzenstwoOf); f=s?s.ojciecId:null; m=s?s.matkaId:null; }
+    if(f||m||p.rodzenstwoOf){ const k=p.rodzenstwoOf&&!f&&!m?`sib_${p.rodzenstwoOf}`:famKey(f,m); if(!fams.has(k)) fams.set(k,{f,m,kids:[]}); fams.get(k).kids.push(p.id);
+      if(p.rodzenstwoOf){ if(!fams.get(k).kids.includes(p.rodzenstwoOf)) fams.get(k).kids.push(p.rodzenstwoOf); } } });
+  const famIds=new Map(); let fi=1; fams.forEach((v,k)=>famIds.set(k,`@F${fi++}@`));
+  db.persons.forEach(p=>{ L.push(`0 @I${p.id}@ INDI`); L.push(`1 NAME ${g(p.imie)} /${g(p.rodowe||p.nazwisko)}/`); if(p.rodowe&&p.nazwisko) L.push(`1 NAME ${g(p.imie)} /${g(p.nazwisko)}/`,`2 TYPE married`); if(p.plec==="M"||p.plec==="K") L.push(`1 SEX ${p.plec==="K"?"F":"M"}`);
+    if(p.urData||p.urMiejsce){ L.push("1 BIRT"); if(p.urData) L.push("2 DATE "+g(p.urData)); if(p.urMiejsce) L.push("2 PLAC "+g(p.urMiejsce)); }
+    if(p.zgData||p.zgMiejsce){ L.push("1 DEAT"); if(p.zgData) L.push("2 DATE "+g(p.zgData)); if(p.zgMiejsce) L.push("2 PLAC "+g(p.zgMiejsce)); }
+    if(p.poch){ L.push("1 BURI","2 PLAC "+g(p.poch)); } if(p.zam){ L.push("1 RESI","2 PLAC "+g(p.zam)); } if(p.zawod) L.push("1 OCCU "+g(p.zawod));
+    [p.uwagi,p.lrodz!==""&&p.lrodz!=null?"Liczba rodzeństwa: "+p.lrodz:""].filter(Boolean).forEach(n=>L.push("1 NOTE "+g(n)));
+    p.zrodla.forEach(c=>{ L.push(`1 SOUR @S${c.s}@`); if(c.n) L.push("2 PAGE "+g(c.n)); if(c.p!==""&&c.p!=null) L.push("2 QUAY "+(c.p>=85?3:c.p>=70?2:c.p>=50?1:0)); });
+    fams.forEach((v,k)=>{ if(v.kids.includes(p.id)) L.push("1 FAMC "+famIds.get(k)); if(v.f===p.id||v.m===p.id) L.push("1 FAMS "+famIds.get(k)); }); });
+  fams.forEach((v,k)=>{ L.push(`0 ${famIds.get(k)} FAM`); if(v.f) L.push(`1 HUSB @I${v.f}@`); if(v.m) L.push(`1 WIFE @I${v.m}@`); v.kids.forEach(c=>L.push(`1 CHIL @I${c}@`)); });
+  db.sources.forEach(s=>{ L.push(`0 @S${s.id}@ SOUR`,"1 TITL "+g(s.tytul||"Źródło "+s.id)); if(s.archiwum) L.push("1 PUBL "+g(s.archiwum)); if(s.sygnatura||s.miejsce||s.data) L.push("1 NOTE "+g([typLabel(s.typ),s.data,s.miejsce,s.sygnatura].filter(Boolean).join(", "))); if(s.url) L.push("1 WWW "+g(s.url));
+    if(s.tresc) s.tresc.split(/\r?\n/).forEach((ln,i)=>L.push((i?"2 CONT ":"1 TEXT ")+ln)); });
+  L.push("0 TRLR"); const t=L.join("\n");
+  modal({title:"GEDCOM",text:"Format genealogiczny (MyHeritage, Ancestry, Gramps). Pobrany plik .ged.txt przed importem zmień na .ged. Skany nie są dołączane — zostają w eksporcie JSON.",ta:t,taReadonly:true,buttons:[{t:"Pobierz plik",cls:"primary",fn:()=>{ tryDownload(`${slug(db.name)}-${stamp()}.ged.txt`,t,"text/plain"); return false; }},{t:"Kopiuj",fn:()=>{ copyText(t); return false; }},{t:"Zamknij"}]});
+}
+
+init();
+</script>
+</body>
+</html>

@@ -1,0 +1,11 @@
+{
+  "nazwa": "Tropiciel: Antonina Zakrocka",
+  "region": "13sk",
+  "parafie": ["Czarnca"],
+  "w_poblizu": true,
+  "pokolenia": 2,
+  "limit_dzienny": 120,
+  "osoby": [
+    {"imie": "Antonina", "nazwisko": "Zakrocka", "plec": "K", "ur": "ok. 1899"}
+  ]
+}
