@@ -19,12 +19,18 @@
     "tresc": "surowe dane / transkrypcja 1:1",
     "uwagi": "", "dodano": "rrrr-mm-dd",
     "pliki": [{ "name": "skan.jpg", "mime": "image/jpeg", "data": "data:image/jpeg;base64,…" }]
+  }],
+  "marriages": [{                   // jeden wpis na ślub, wspólny dla pary
+    "personId": 22, "spouseId": 23,  // małżonek z drzewa; null, gdy go w drzewie nie ma
+    "spouseName": "",                // imię i nazwisko, gdy spouseId = null
+    "date": "", "place": ""
   }]
 }
 ```
 
 - Kopia wielu drzew: `{"app":"drzewo-rodzinne","kind":"kolekcja","version":2,"trees":[…]}`.
 - Pliki w wersji 1 (bez `sources`) są wczytywane i migrowane automatycznie; puste pola można pomijać.
+- `marriages` można pominąć (starsze pliki go nie mają). Osoba może mieć wiele wpisów. Dowód (`akt-sl`) przypnij do osób w `zrodla`.
 - Zasada: w polach osoby tylko fakty potwierdzone; hipotezy w `uwagi` z dopiskiem „do potwierdzenia”, a dowód jako źródło.
 
 

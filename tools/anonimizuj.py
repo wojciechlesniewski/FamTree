@@ -11,6 +11,8 @@ Zasady:
   prywatne rodzeństwo jest usuwane;
 - zostają tylko źródła przypięte do osób publicznych, typu indeks/akt (inne typy: tylko z listy "zrodla_zostaw");
   załączniki (skany, zdjęcia) są zawsze usuwane;
+- ślub zostaje tylko, gdy wszystkie jego osoby z drzewa są publiczne; nazwisko małżonka spoza drzewa
+  zostaje tylko przy ślubie sprzed ponad 100 lat;
 - na końcu wypisuje fragmenty tekstu ze słowami z listy "szukaj" — przejrzyj je ręcznie przed publikacją.
 
 poprawki.json (opcjonalny, trzymaj go poza repozytorium):
@@ -76,7 +78,14 @@ def anonimizuj(d, pokolenia=2, zmarli_od=4, pop=None, dzis=None):
     zost = {s['id'] for s in zrodla}
     for p in osoby: p['zrodla'] = [z for z in p['zrodla'] if z['s'] in zost]
 
-    out = {**d, 'persons': osoby, 'sources': zrodla, 'id': 'przyklad-publiczny',
+    public_ids = {p['id'] for p in osoby} - priv
+    marriages = []
+    for s in d.get('marriages', []):
+        if s.get('personId') not in public_ids or (s.get('spouseId') is not None and s['spouseId'] not in public_ids): continue
+        year = rok(s.get('date'))
+        marriages.append(s if year and year <= dzis - 100 else {**s, 'spouseName': ''})
+
+    out = {**d, 'persons': osoby, 'sources': zrodla, 'marriages': marriages, 'id': 'przyklad-publiczny',
            'name': pop.get('nazwa', 'Drzewo przykładowe (bez osób żyjących)')}
     txt = json.dumps(out, ensure_ascii=False)
     for wz, na in pop.get('zamien', []): txt = re.sub(wz, na, txt)
@@ -102,7 +111,10 @@ def test():
         P(1, ojciecId=2), P(2, ojciecId=3), P(3, ojciecId=4, uwagi='tajne'), P(9, rodzenstwoOf=3),
         P(4, ojciecId=5, zgData='2001', zrodla=[{'s': 1}, {'s': 2}]), P(8, rodzenstwoOf=4), P(7, rodzenstwoOf=4, urData='1901'),
         P(5, zrodla=[{'s': 1}])],
-        'sources': [{'id': 1, 'typ': 'indeks', 'pliki': [{'data': 'x'}]}, {'id': 2, 'typ': 'relacja'}, {'id': 3, 'typ': 'indeks'}]}
+        'sources': [{'id': 1, 'typ': 'indeks', 'pliki': [{'data': 'x'}]}, {'id': 2, 'typ': 'relacja'}, {'id': 3, 'typ': 'indeks'}],
+        'marriages': [{'personId': 1, 'spouseId': None, 'spouseName': 'tajne', 'date': '1900'}, {'personId': 4, 'spouseId': 3, 'date': '1950'},
+                      {'personId': 4, 'spouseId': None, 'spouseName': 'tajne', 'date': '1960'}, {'personId': 4, 'spouseId': 5, 'date': '1890'},
+                      {'personId': 5, 'spouseId': None, 'spouseName': 'Jawna', 'date': '1880'}]}
     o, n = anonimizuj(d, dzis=2026)
     Q = {p['id']: p for p in o['persons']}
     assert set(Q) == {1, 2, 3, 4, 7, 5}, set(Q)             # 9 i 8: rodzeństwo bez dowodu zgonu znika
@@ -110,8 +122,9 @@ def test():
     assert Q[4]['imie'] == 'I4' and Q[4]['zrodla'] == [{'s': 1}]   # relacja (2) odpada
     assert [s['id'] for s in o['sources']] == [1] and o['sources'][0]['pliki'] == []
     assert 'tajne' not in json.dumps(o)
+    assert [(s['date'], s.get('spouseName')) for s in o['marriages']] == [('1960', ''), ('1890', None), ('1880', 'Jawna')], o['marriages']
     o, n = anonimizuj(d, pop={'utnij': [4]}, dzis=2026)
-    assert {p['id'] for p in o['persons']} == {1, 2, 3} and o['persons'][2]['ojciecId'] is None and o['sources'] == []
+    assert {p['id'] for p in o['persons']} == {1, 2, 3} and o['persons'][2]['ojciecId'] is None and o['sources'] == [] and o['marriages'] == []
     print('test OK')
 
 

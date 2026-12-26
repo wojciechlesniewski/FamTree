@@ -28,6 +28,7 @@ s = t.zrodlo(tytul, data, miejsce, url, tresc_1do1, interpretacja)   # typ='inde
 o = t.osoba(imie='Ignacy', nazwisko='Zakrocki', plec='M', urData='24.07.1830', urMiejsce='Łachów, par. Czarnca')
 t.P[15]['ojciecId'] = o
 t.przypnij(o, s, 'ur. 24.07.1830, s. Walentego i Tekli', 95)
+t.marriage(o, 17, '1851', 'Czarnca')   # jeden wpis na parę; małżonek: id albo tekst, gdy nie ma go w drzewie
 t.uwaga(o, 'Badania 2026-11-11: …')
 t.zapisz('dane/drzewo-2026-11-11-v4.json')
 ```

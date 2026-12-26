@@ -10,12 +10,13 @@ Dane nie opuszczają przeglądarki (poza plikami i linkami, które sam wyślesz)
 2. Lista drzew u góry: „+ Nowe puste drzewo”. Jedno okno może trzymać wiele drzew.
 3. Dodawanie osób: przyciski „+ ojciec”, „+ matka”, „+ rodz.” na karcie (w trybie zwartym w panelu osoby).
 4. Kliknij kartę, żeby edytować dane, uwagi i przypięte źródła.
-5. Źródła: przycisk „Źródła” → nowe źródło → przypnij do osoby z opisem „co potwierdza” i procentem pewności.
-6. Po pracy: „Eksport…” → „Całe drzewo — JSON”. Zapisz plik z datą.
+5. Śluby: w panelu osoby, sekcja „Śluby”. Drugi rodzic wspólnego dziecka jest tam od razu, wystarczy wpisać datę i miejsce; wpis jest wspólny dla obojga. Ślub z osobą spoza drzewa (kolejne małżeństwo, małżonek rodzeństwa) dodaje „+ dodaj ślub”.
+6. Źródła: przycisk „Źródła” → nowe źródło → przypnij do osoby z opisem „co potwierdza” i procentem pewności.
+7. Po pracy: „Eksport…” → „Całe drzewo — JSON”. Zapisz plik z datą.
 
 ## Funkcje
 
-- **Osoby**: daty i miejsca urodzenia i śmierci, zamieszkanie, pochówek, liczba rodzeństwa, zawód, uwagi.
+- **Osoby**: daty i miejsca urodzenia, ślubów (⚭) i śmierci, zamieszkanie, pochówek, liczba rodzeństwa, zawód, uwagi.
 - **Biblioteka źródeł i dowodów**: akty, wiersze indeksów (Geneteka), skany i zdjęcia (osadzone w pliku JSON), relacje rodzinne. Każde źródło można przypiąć do wielu osób. Procent pewności widać na karcie.
 - **Wiele drzew** w przeglądarce (IndexedDB): wybór, nowe, zmiana nazwy, duplikat, usuwanie.
 - **Drzewo od dowolnej osoby**, także od rodzeństwa: wybrana osoba staje się korzeniem. Wynik jako plik JSON, link z danymi albo nowe drzewo.
@@ -32,6 +33,14 @@ Dane nie opuszczają przeglądarki (poza plikami i linkami, które sam wyślesz)
   ```bash
   python3 -m http.server 8080   # http://localhost:8080
   ```
+
+- Docker Compose (to samo bez Pythona, startuje też po restarcie Dockera):
+  ```bash
+  docker compose up -d --build   # http://localhost:8080
+  PORT=9000 docker compose up -d # inny port
+  docker compose down            # zatrzymanie
+  ```
+  Katalogi `dane/` i `przyklad/` są podpięte tylko do odczytu, więc nowy `dane/pakiet.json` wystarczy wgrać i odświeżyć stronę. Po zmianie `index.html` uruchom ponownie z `--build`. Aplikacja jest dostępna tylko z tego komputera (`127.0.0.1`), bo w `dane/` są prywatne dane rodziny.
 
 Dane w IndexedDB są przypisane do adresu. Drzewo zapisane na `localhost` nie będzie widoczne pod innym adresem. Przenoś je eksportem i importem JSON.
 
@@ -69,6 +78,7 @@ Co robi:
 - ukrywa każdego, dla kogo nie ma dowodu śmierci. Dowód to data zgonu, urodzenie ponad 100 lat temu albo pokolenie `--zmarli-od` i dalsze;
 - ukryty przodek zostaje jako pusta karta „Osoba prywatna”, żeby gałęzie się nie rozsypały. Ukryte rodzeństwo znika;
 - zostawia tylko źródła typu indeks i akt przypięte do osób widocznych. Usuwa wszystkie załączniki (skany często mają własne ograniczenia licencyjne);
+- usuwa śluby, w których uczestniczy osoba ukryta lub usunięta. Nazwisko małżonka spoza drzewa zostawia tylko przy ślubie sprzed ponad 100 lat;
 - wypisuje fragmenty tekstu zawierające słowa z listy `szukaj` do ręcznego przejrzenia.
 
 Plik poprawek (trzymaj go w `dane/`). `utnij` usuwa osobę razem z całą gałęzią jej przodków, na przykład rodzinę współmałżonka, która nie zgodziła się na publikację:

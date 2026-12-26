@@ -25,7 +25,7 @@ Odpowiadaj w języku użytkownika (domyślnie po polsku).
 | `dane/` | Dane użytkownika (poza gitem). `dane/pakiet.json` aplikacja wczytuje sama przy starcie z serwera lokalnego |
 | `narzedzia/geneteka/gq.py`, `harvest.py` | Zapytania do Geneteki |
 | `narzedzia/tropiciel/` | Automatyczne szukanie przodków bez LLM |
-| `narzedzia/drzewo.py` | Klasa `Drzewo`: `osoba()`, `zrodlo()`, `przypnij()`, `uwaga()`, `bledy()`, `zapisz()` |
+| `narzedzia/drzewo.py` | Klasa `Drzewo`: `osoba()`, `zrodlo()`, `przypnij()`, `marriage()`, `uwaga()`, `bledy()`, `zapisz()` |
 | `tools/` | Wydruki PDF i plakaty (reportlab), `anonimizuj.py` |
 | `poradnik/` | Poradnik dla ludzi; reguły dopasowania osób w rozdziale 4 |
 

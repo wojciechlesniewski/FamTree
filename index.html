@@ -166,6 +166,9 @@
       <label>Data śmierci<input id="f_zgData" placeholder="dd.mm.rrrr"></label>
       <label>Miejsce śmierci<input id="f_zgMiejsce"></label>
     </div>
+    <h3>Śluby</h3>
+    <div id="pMarriages" style="display:flex;flex-direction:column;gap:6px"></div>
+    <div class="actions" style="margin-top:0"><button id="aMarriageAdd" title="Ślub z osobą, której nie ma w drzewie (np. drugie małżeństwo, małżonek rodzeństwa)">+ dodaj ślub</button></div>
     <label>Miejsce zamieszkania<input id="f_zam"></label>
     <label>Pochówek (cmentarz)<input id="f_poch"></label>
     <div class="two">
@@ -225,7 +228,7 @@ let ui={collapsed:{},zoom:1,tip:true,showSibs:true,compact:false};
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
 function blankPerson(id,extra){ const p={id,imie:"",nazwisko:"",rodowe:"",plec:"",urData:"",urMiejsce:"",zgData:"",zgMiejsce:"",zam:"",poch:"",lrodz:"",zawod:"",uwagi:"",ojciecId:null,matkaId:null,rodzenstwoOf:null,zrodla:[]}; return Object.assign(p,extra||{}); }
 function blankSource(id,extra){ const s={id,typ:"dokument",tytul:"",data:"",miejsce:"",sygnatura:"",archiwum:"",url:"",tresc:"",uwagi:"",pliki:[],dodano:new Date().toISOString().slice(0,10)}; return Object.assign(s,extra||{}); }
-function seed(name){ return normalize({version:2,app:"drzewo-rodzinne",id:uid(),name:name||"Nowe drzewo",rootId:1,nextId:2,nextSrcId:1,persons:[blankPerson(1,{uwagi:"Osoba wyjściowa — najmłodsze pokolenie, na dole drzewa."})],sources:[]}); }
+function seed(name){ return normalize({version:2,app:"drzewo-rodzinne",id:uid(),name:name||"Nowe drzewo",rootId:1,nextId:2,nextSrcId:1,persons:[blankPerson(1,{uwagi:"Osoba wyjściowa — najmłodsze pokolenie, na dole drzewa."})],sources:[],marriages:[]}); }
 function normalize(o){
   o.app="drzewo-rodzinne"; o.version=2;
   if(!o.id) o.id=uid(); if(!o.name) o.name="Drzewo";
@@ -234,11 +237,22 @@ function normalize(o){
   const ids=new Set(o.persons.map(p=>p.id)), sids=new Set(o.sources.map(s=>s.id));
   o.persons.forEach(p=>{ ["ojciecId","matkaId","rodzenstwoOf"].forEach(k=>{ if(p[k]!=null&&!ids.has(p[k])) p[k]=null; }); p.zrodla=p.zrodla.filter(c=>c&&sids.has(Number(c.s))).map(c=>({s:Number(c.s),n:c.n||"",p:(c.p===""||c.p==null||isNaN(Number(c.p)))?"":Math.max(0,Math.min(100,Math.round(Number(c.p))))})); });
   if(!o.persons.length){ o.persons.push(blankPerson(1)); ids.add(1); }
+  o.marriages=(Array.isArray(o.marriages)?o.marriages:[]).filter(s=>s&&typeof s==="object").map(s=>({personId:s.personId==null?null:Number(s.personId),spouseId:s.spouseId==null||s.spouseId===""?null:Number(s.spouseId),spouseName:String(s.spouseName??""),date:String(s.date??""),place:String(s.place??"")}));
+  o.marriages=pruneMarriages(o.marriages,ids,()=>"").filter(s=>s.date||s.place||s.spouseName);
   if(!ids.has(Number(o.rootId))) o.rootId=o.persons[0].id; else o.rootId=Number(o.rootId);
   o.nextId=Math.max(Number(o.nextId)||0, o.persons.reduce((a,p)=>Math.max(a,p.id),0)+1);
   o.nextSrcId=Math.max(Number(o.nextSrcId)||0, o.sources.reduce((a,s)=>Math.max(a,s.id),0)+1);
   return o;
 }
+/* A marriage is a single record shared by the couple. spouseId = person in the tree; if they are not in it, spouseName holds the name. */
+function pruneMarriages(list,keep,nm){ return list.flatMap(s=>{ const a=keep.has(s.personId), b=s.spouseId!=null&&keep.has(s.spouseId);
+  if(!a&&!b) return []; if(a&&(b||s.spouseId==null)) return [{...s}];
+  return [{...s,personId:a?s.personId:s.spouseId,spouseId:null,spouseName:nm(a?s.spouseId:s.personId)||s.spouseName}]; }); }
+function marriagesOf(id){ const year=s=>Number((/\d{4}/.exec(s.date)||[9999])[0]); return db.marriages.filter(s=>s.personId===id||s.spouseId===id).sort((a,b)=>year(a)-year(b)); }
+function spouseIdOf(s,id){ return s.personId===id?s.spouseId:s.personId; }
+function spouseLabel(s,id){ const m=P(spouseIdOf(s,id)); return m?nameOf(m,true):s.spouseName; }
+function coParentsOf(id){ return [...new Set(db.persons.filter(c=>c.ojciecId===id||c.matkaId===id).map(c=>c.ojciecId===id?c.matkaId:c.ojciecId).filter(x=>x&&x!==id))]; }
+function marriageLines(id,withSpouse){ return marriagesOf(id).filter(s=>s.date||s.place||s.spouseName).map(s=>{ const who=spouseLabel(s,id), when=[s.date,s.place].filter(Boolean).join(", "); return "⚭ "+[when,who&&(withSpouse||!when)?"z: "+who:""].filter(Boolean).join(", "); }); }
 function P(id){ return db.persons.find(p=>p.id===id)||null; }
 function S(id){ return db.sources.find(s=>s.id===id)||null; }
 function newPerson(extra){ const p=blankPerson(db.nextId++,extra); db.persons.push(p); return p; }
@@ -344,6 +358,7 @@ function cardEl(p,isSib){
   const d=document.createElement("div"); d.className="card "+(p.plec||"")+(isSib?" sib":"")+(p.id===selId?" sel":""); d.dataset.id=p.id;
   const name=fullNameHtml(p); const ln=[];
   if(p.urData||p.urMiejsce) ln.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", "));
+  const marr=marriageLines(p.id), marrTitles=marriageLines(p.id,true); ln.push(...marr);
   if(p.zgData||p.zgMiejsce) ln.push("† "+[p.zgData,p.zgMiejsce].filter(Boolean).join(", "));
   const lx=[]; if(p.zam) lx.push("zam. "+p.zam);
   if(!isSib){ const known=sibsOf(p.id).length; const total=p.lrodz!==""&&p.lrodz!=null?Number(p.lrodz):null;
@@ -351,7 +366,7 @@ function cardEl(p,isSib){
   const hasPar=!isSib&&(p.ojciecId||p.matkaId);
   const colBtn=hasPar?`<span class="col" title="${isCollapsed(p.id)?"rozwiń przodków":"zwiń przodków"}">${isCollapsed(p.id)?"▼ "+ancestorsCount(p.id):"▲"}</span>`:"";
   const pw=pewnosc(p); const badge=p.zrodla.length?`<span class="badge" title="przypięte źródła · najwyższa pewność"><span class="zr">źr. ${p.zrodla.length}${pw!=null?" · ":""}</span>${pw!=null?`<b style="color:${pewKol(pw)}">${pw}%</b>`:""}</span>`:"";
-  const kn=kekule.get(p.id); d.innerHTML=`<div class="role"><span title="${esc(roleTitle(p))}">${esc(roleOf(p))}${kn&&kn>1&&!isSib?` <span class="kn" style="font-weight:500;letter-spacing:0;opacity:.75">· ${kn}</span>`:""}</span><span class="rt">${badge}${colBtn}</span></div><div class="nm${name?"":" empty"}">${name||"(bez imienia)"}</div>${ln.map(l=>`<div class="ln" title="${esc(l)}">${esc(l)}</div>`).join("")}${lx.map(l=>`<div class="ln x" title="${esc(l)}">${esc(l)}</div>`).join("")}`;
+  const kn=kekule.get(p.id); d.innerHTML=`<div class="role"><span title="${esc(roleTitle(p))}">${esc(roleOf(p))}${kn&&kn>1&&!isSib?` <span class="kn" style="font-weight:500;letter-spacing:0;opacity:.75">· ${kn}</span>`:""}</span><span class="rt">${badge}${colBtn}</span></div><div class="nm${name?"":" empty"}">${name||"(bez imienia)"}</div>${ln.map(l=>`<div class="ln" title="${esc(marrTitles[marr.indexOf(l)]||l)}">${esc(l)}</div>`).join("")}${lx.map(l=>`<div class="ln x" title="${esc(l)}">${esc(l)}</div>`).join("")}`;
   if(hasPar) d.querySelector(".col").onclick=e=>{e.stopPropagation();toggleCollapse(p.id);};
   if(!isSib){ const a=document.createElement("div"); a.className="acts";
     if(!p.ojciecId) a.appendChild(btn("+ ojciec",()=>addParent(p.id,"M")));
@@ -468,6 +483,7 @@ function deletePerson(id){
   const del=new Set(), stack=[id];
   while(stack.length){ const x=stack.pop(); if(del.has(x)) continue; del.add(x); const q=P(x); if(!q) continue; if(q.ojciecId) stack.push(q.ojciecId); if(q.matkaId) stack.push(q.matkaId); sibsOf(x).forEach(s=>stack.push(s.id)); }
   confirmDlg("Usunąć osobę?",`Usuniesz ${del.size} ${del.size===1?"osobę":"osób"} (razem z przodkami i rodzeństwem tej osoby). Źródła zostaną w bibliotece. Tego nie da się cofnąć — w razie wątpliwości najpierw zrób eksport.`,"Tak, usuń",()=>{
+    db.marriages=pruneMarriages(db.marriages,new Set(db.persons.filter(p=>!del.has(p.id)).map(p=>p.id)),x=>P(x)?nameOf(P(x),true):"");
     db.persons=db.persons.filter(p=>!del.has(p.id)); db.persons.forEach(p=>{ if(del.has(p.ojciecId)) p.ojciecId=null; if(del.has(p.matkaId)) p.matkaId=null; });
     closePanel(); save(); render(true); });
 }
@@ -484,7 +500,7 @@ function select(id){ selId=id; const p=P(id); if(!p) return;
   document.getElementById("aOjciec").disabled=!!p.ojciecId||!!p.rodzenstwoOf; document.getElementById("aMatka").disabled=!!p.matkaId||!!p.rodzenstwoOf;
   document.getElementById("aRodz").disabled=!!p.rodzenstwoOf; document.getElementById("aSwap").disabled=!(p.ojciecId||p.matkaId);
   document.getElementById("aDel").disabled=p.id===db.rootId; document.getElementById("aBranch").disabled=false;
-  renderPanelSources();
+  renderPanelMarriages(); renderPanelSources();
   const wasOpen=panel.classList.contains("open"); panel.classList.add("open");
   tree.querySelectorAll(".card.sel").forEach(e=>e.classList.remove("sel")); const el=tree.querySelector(`.card[data-id="${id}"]`); if(el) el.classList.add("sel");
   if(!wasOpen) render(true);
@@ -493,6 +509,21 @@ function closePanel(){ if(!panel.classList.contains("open")) return; panel.class
 let rerenderTimer=null;
 FIELDS.forEach(f=>{ document.getElementById("f_"+f).addEventListener("input",e=>{ const p=P(selId); if(!p) return; p[f]=e.target.value; save();
   document.getElementById("pTitle").textContent=nameOf(p); clearTimeout(rerenderTimer); rerenderTimer=setTimeout(()=>render(true),250); }); });
+/* The other parent of a shared child gets a row right away; the db.marriages record is created on first input. */
+function renderPanelMarriages(){
+  const p=P(selId), box=document.getElementById("pMarriages"); box.innerHTML=""; if(!p) return;
+  const list=marriagesOf(p.id), listed=new Set(list.map(s=>spouseIdOf(s,p.id)));
+  coParentsOf(p.id).filter(m=>!listed.has(m)).forEach(m=>list.push({personId:p.id,spouseId:m,spouseName:"",date:"",place:""}));
+  if(!list.length){ box.innerHTML='<div class="hint">Brak wpisanych ślubów.</div>'; return; }
+  list.forEach(s=>{ const m=P(spouseIdOf(s,p.id)), d=document.createElement("div"); d.className="cite";
+    d.innerHTML=`<div class="row">${m?`<div class="ct" style="flex:1">z: <a href="#">${esc(nameOf(m,true))}</a></div>`:`<input class="sm" placeholder="małżonek (imię i nazwisko)" aria-label="Małżonek" value="${esc(s.spouseName)}">`}<button class="small">${m?"wyczyść":"usuń"}</button></div><div class="two"><label>Data ślubu<input class="sd" placeholder="dd.mm.rrrr lub ok. 1880" value="${esc(s.date)}"></label><label>Miejsce ślubu<input class="sp" value="${esc(s.place)}"></label></div>`;
+    const bind=(sel,k)=>{ const el=d.querySelector(sel); if(el) el.oninput=()=>{ s[k]=el.value; if(!db.marriages.includes(s)) db.marriages.push(s); save(); clearTimeout(rerenderTimer); rerenderTimer=setTimeout(()=>render(true),250); }; };
+    bind(".sm","spouseName"); bind(".sd","date"); bind(".sp","place");
+    if(m) d.querySelector("a").onclick=e=>{ e.preventDefault(); select(m.id); scrollToCard(m.id); };
+    d.querySelector("button").onclick=()=>{ db.marriages=db.marriages.filter(x=>x!==s); save(); renderPanelMarriages(); render(true); };
+    box.appendChild(d); });
+}
+function addMarriage(id){ db.marriages.push({personId:id,spouseId:null,spouseName:"",date:"",place:""}); save(); renderPanelMarriages(); const n=document.querySelectorAll("#pMarriages .sm"); if(n.length) n[n.length-1].focus(); }
 function renderPanelSources(){
   const p=P(selId), box=document.getElementById("pSrc"); box.innerHTML=""; if(!p) return;
   if(!p.zrodla.length){ box.innerHTML='<div class="hint">Brak przypiętych źródeł. Dowód (akt, indeks, zdjęcie nagrobka, relacja) przypnij przyciskiem poniżej.</div>'; return; }
@@ -510,6 +541,7 @@ document.getElementById("aRodz").onclick=()=>addSibling(selId);
 document.getElementById("aSwap").onclick=()=>swapParents(selId);
 document.getElementById("aDel").onclick=()=>deletePerson(selId);
 document.getElementById("aClose").onclick=closePanel;
+document.getElementById("aMarriageAdd").onclick=()=>addMarriage(selId);
 document.getElementById("aSrcAdd").onclick=()=>openSources(null,selId);
 document.getElementById("aBranch").onclick=()=>branchDialog(selId);
 
@@ -647,7 +679,7 @@ function extractBranch(rootPid,withSibs){
   });
   const sids=new Set(); persons.forEach(p=>p.zrodla.forEach(c=>sids.add(c.s)));
   const sources=db.sources.filter(s=>sids.has(s.id)).map(s=>JSON.parse(JSON.stringify(s)));
-  return normalize({version:2,app:"drzewo-rodzinne",id:uid(),name:"Drzewo: "+nameOf(r,true),rootId:rootPid,persons,sources,zrodloDrzewa:db.name,created:new Date().toISOString(),updated:new Date().toISOString()});
+  return normalize({version:2,app:"drzewo-rodzinne",id:uid(),name:"Drzewo: "+nameOf(r,true),rootId:rootPid,persons,sources,marriages:pruneMarriages(db.marriages,keep,x=>P(x)?nameOf(P(x),true):""),zrodloDrzewa:db.name,created:new Date().toISOString(),updated:new Date().toISOString()});
 }
 /* link z danymi: JSON → deflate → base64url w części #d= adresu (dane nie trafiają na żaden serwer) */
 function b64u(bytes){ let s=""; for(let i=0;i<bytes.length;i+=0x8000) s+=String.fromCharCode.apply(null,bytes.subarray(i,i+0x8000)); return btoa(s).replace(/\+/g,"-").replace(/\//g,"_").replace(/=+$/,""); }
@@ -816,7 +848,7 @@ document.getElementById("imgSave").onclick=()=>{ if(imgCur) tryDownload(imgCur.n
 
 /* ===================== PODGLĄD TEKSTOWY, GEDCOM ===================== */
 function textPreview(){
-  const out=[], line=p=>{ const b=[nameOf(p,true)]; if(p.urData||p.urMiejsce) b.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", ")); if(p.zgData||p.zgMiejsce) b.push("† "+[p.zgData,p.zgMiejsce].filter(Boolean).join(", ")); if(p.zam) b.push("zam. "+p.zam); if(p.poch) b.push("poch. "+p.poch); if(p.lrodz!==""&&p.lrodz!=null) b.push("rodzeństwa: "+p.lrodz); if(p.zawod) b.push(p.zawod); if(p.zrodla.length) b.push("źródła: "+p.zrodla.map(c=>{ const s=S(c.s); return s?(s.tytul||"#"+s.id)+(c.p!==""&&c.p!=null?" ["+c.p+"%]":""):""; }).filter(Boolean).join(" | ")); if(p.uwagi) b.push("["+p.uwagi.replace(/\n+/g," ")+"]"); return b.join("; "); };
+  const out=[], line=p=>{ const b=[nameOf(p,true)]; if(p.urData||p.urMiejsce) b.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", ")); if(p.zgData||p.zgMiejsce) b.push("† "+[p.zgData,p.zgMiejsce].filter(Boolean).join(", ")); b.push(...marriageLines(p.id,true)); if(p.zam) b.push("zam. "+p.zam); if(p.poch) b.push("poch. "+p.poch); if(p.lrodz!==""&&p.lrodz!=null) b.push("rodzeństwa: "+p.lrodz); if(p.zawod) b.push(p.zawod); if(p.zrodla.length) b.push("źródła: "+p.zrodla.map(c=>{ const s=S(c.s); return s?(s.tytul||"#"+s.id)+(c.p!==""&&c.p!=null?" ["+c.p+"%]":""):""; }).filter(Boolean).join(" | ")); if(p.uwagi) b.push("["+p.uwagi.replace(/\n+/g," ")+"]"); return b.join("; "); };
   const seen=new Set(); const walk=(id,ind)=>{ const p=P(id); if(!p||seen.has(id)) return; seen.add(id); out.push(ind+(kekule.get(p.id)?"["+kekule.get(p.id)+"] ":"")+(roleOf(p)?roleOf(p)+": ":"")+line(p)); sibsOf(id).forEach(s=>out.push(ind+"   ~ "+(roleOf(s)||"rodzeństwo")+": "+line(s))); if(p.ojciecId) walk(p.ojciecId,ind+"  "); else out.push(ind+"  ojciec: ?"); if(p.matkaId) walk(p.matkaId,ind+"  "); else out.push(ind+"  matka: ?"); };
   walk(db.rootId,""); const t=out.join("\n");
   modal({title:"Podgląd tekstowy",text:"Czytelna wersja drzewa — można ją wkleić do wiadomości.",ta:t,taReadonly:true,buttons:[{t:"Kopiuj",cls:"primary",fn:()=>{ copyText(t); return false; }},{t:"Pobierz .txt",fn:()=>{ tryDownload(`${slug(db.name)}-${stamp()}.txt`,t,"text/plain"); return false; }},{t:"Zamknij"}]});
@@ -828,6 +860,9 @@ function exportGedcom(){
   db.persons.forEach(p=>{ let f=p.ojciecId,m=p.matkaId; if(p.rodzenstwoOf){ const s=P(p.rodzenstwoOf); f=s?s.ojciecId:null; m=s?s.matkaId:null; }
     if(f||m||p.rodzenstwoOf){ const k=p.rodzenstwoOf&&!f&&!m?`sib_${p.rodzenstwoOf}`:famKey(f,m); if(!fams.has(k)) fams.set(k,{f,m,kids:[]}); fams.get(k).kids.push(p.id);
       if(p.rodzenstwoOf){ if(!fams.get(k).kids.includes(p.rodzenstwoOf)) fams.get(k).kids.push(p.rodzenstwoOf); } } });
+  db.marriages.filter(s=>s.date||s.place||s.spouseName).forEach((s,i)=>{ let v=s.spouseId!=null?[...fams.values()].find(x=>(x.f===s.personId&&x.m===s.spouseId)||(x.f===s.spouseId&&x.m===s.personId)):null;
+    if(!v){ const isWife=P(s.personId).plec==="K"; v={f:isWife?s.spouseId:s.personId,m:isWife?s.personId:s.spouseId,kids:[]}; fams.set("marr_"+i,v); }
+    (v.marriages=v.marriages||[]).push(s); });
   const famIds=new Map(); let fi=1; fams.forEach((v,k)=>famIds.set(k,`@F${fi++}@`));
   db.persons.forEach(p=>{ L.push(`0 @I${p.id}@ INDI`); L.push(`1 NAME ${g(p.imie)} /${g(p.rodowe||p.nazwisko)}/`); if(p.rodowe&&p.nazwisko) L.push(`1 NAME ${g(p.imie)} /${g(p.nazwisko)}/`,`2 TYPE married`); if(p.plec==="M"||p.plec==="K") L.push(`1 SEX ${p.plec==="K"?"F":"M"}`);
     if(p.urData||p.urMiejsce){ L.push("1 BIRT"); if(p.urData) L.push("2 DATE "+g(p.urData)); if(p.urMiejsce) L.push("2 PLAC "+g(p.urMiejsce)); }
@@ -836,7 +871,8 @@ function exportGedcom(){
     [p.uwagi,p.lrodz!==""&&p.lrodz!=null?"Liczba rodzeństwa: "+p.lrodz:""].filter(Boolean).forEach(n=>L.push("1 NOTE "+g(n)));
     p.zrodla.forEach(c=>{ L.push(`1 SOUR @S${c.s}@`); if(c.n) L.push("2 PAGE "+g(c.n)); if(c.p!==""&&c.p!=null) L.push("2 QUAY "+(c.p>=85?3:c.p>=70?2:c.p>=50?1:0)); });
     fams.forEach((v,k)=>{ if(v.kids.includes(p.id)) L.push("1 FAMC "+famIds.get(k)); if(v.f===p.id||v.m===p.id) L.push("1 FAMS "+famIds.get(k)); }); });
-  fams.forEach((v,k)=>{ L.push(`0 ${famIds.get(k)} FAM`); if(v.f) L.push(`1 HUSB @I${v.f}@`); if(v.m) L.push(`1 WIFE @I${v.m}@`); v.kids.forEach(c=>L.push(`1 CHIL @I${c}@`)); });
+  fams.forEach((v,k)=>{ L.push(`0 ${famIds.get(k)} FAM`); if(v.f) L.push(`1 HUSB @I${v.f}@`); if(v.m) L.push(`1 WIFE @I${v.m}@`); v.kids.forEach(c=>L.push(`1 CHIL @I${c}@`));
+    (v.marriages||[]).forEach(s=>{ L.push("1 MARR"); if(s.date) L.push("2 DATE "+g(s.date)); if(s.place) L.push("2 PLAC "+g(s.place)); if(s.spouseId==null&&s.spouseName) L.push("2 NOTE Małżonek: "+g(s.spouseName)); }); });
   db.sources.forEach(s=>{ L.push(`0 @S${s.id}@ SOUR`,"1 TITL "+g(s.tytul||"Źródło "+s.id)); if(s.archiwum) L.push("1 PUBL "+g(s.archiwum)); if(s.sygnatura||s.miejsce||s.data) L.push("1 NOTE "+g([typLabel(s.typ),s.data,s.miejsce,s.sygnatura].filter(Boolean).join(", "))); if(s.url) L.push("1 WWW "+g(s.url));
     if(s.tresc) s.tresc.split(/\r?\n/).forEach((ln,i)=>L.push((i?"2 CONT ":"1 TEXT ")+ln)); });
   L.push("0 TRLR"); const t=L.join("\n");
