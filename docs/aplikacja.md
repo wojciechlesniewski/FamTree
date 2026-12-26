@@ -23,7 +23,7 @@ Dane są na Twoim serwerze, w katalogu `data/`. Nie trafiają nigdzie indziej, p
 - **Drzewo od dowolnej osoby**, także od rodzeństwa: wybrana osoba staje się korzeniem. Wynik jako plik JSON, link z danymi albo nowe drzewo.
 - **Link z danymi**: drzewo skompresowane w części `#d=` adresu. Ta część adresu nie jest wysyłana na serwer. Bez załączników, opcjonalnie bez surowej treści źródeł.
 - **Eksport**: JSON (jedno drzewo lub wszystkie), GEDCOM ze źródłami (MyHeritage, Ancestry, Gramps), podgląd tekstowy, obraz PNG.
-- **Widok**: przesuwanie myszą, zoom (Ctrl/⌘ + kółko), „Rodzeństwo” (pokaż lub ukryj), „Zwarty” (małe karty), ▲ na karcie zwija gałąź, „Dopasuj”.
+- **Widok**: przesuwanie myszą, zoom (Ctrl/⌘ + kółko, na telefonie dwoma palcami), „Rodzeństwo” (pokaż lub ukryj), „Zwarty” (małe karty), ▲ na karcie zwija gałąź, „Dopasuj”.
 - **Oznaczenia**: krótki zapis dalekich przodków (pra³dziadek) i numer przodka według Kekulégo.
 
 ## Uruchomienie

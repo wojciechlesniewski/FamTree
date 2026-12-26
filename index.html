@@ -2,7 +2,7 @@
 <html lang="pl">
 <head>
 <meta charset="utf-8">
-<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="viewport" content="width=device-width, initial-scale=1, minimum-scale=1">
 <title>Drzewo rodzinne — edytor</title>
 <style>
   :root{--bg:#f5f2eb;--ink:#1f1c17;--muted:#6f685c;--line:#8e8676;--border:#d8d1c2;--card:#fff;
@@ -20,13 +20,14 @@
   button.small{padding:2px 8px;font-size:12px;border-radius:6px}
   .spacer{flex:1}
   .status{font-size:12px;color:var(--muted);max-width:420px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
-  .zoomc{display:flex;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
+  .zoomc{display:flex;flex-wrap:wrap;align-items:center;gap:4px;font-size:12px;color:var(--muted)}
   .zoomc button{padding:3px 9px}
   .muted{color:var(--muted)}
 
   main{flex:1;display:flex;min-height:0;position:relative}
   #wrap{flex:1;overflow:auto;position:relative;cursor:grab;user-select:none;-webkit-user-select:none;contain:strict;background:var(--bg)}
   #wrap.drag{cursor:grabbing}
+  html:not(.pageZoomed) :is(header,#wrap){touch-action:pan-x pan-y}   /* pinch zooms the tree, not the page */
   #sizer{position:relative}
   #chart{position:absolute;left:0;top:0;transform-origin:0 0;will-change:transform}
   #lines{position:absolute;left:0;top:0;pointer-events:none;overflow:visible}
@@ -152,7 +153,7 @@
 
 <main>
   <div id="wrap"><div id="sizer"><div id="chart"><svg id="lines"></svg><div id="tree"></div></div></div></div>
-  <div class="tip" id="tip"><span>Przeciągaj tło, aby przesuwać · Ctrl/⌘ + kółko = zoom · ▲ na karcie zwija przodków</span><button id="tipX" title="Ukryj">×</button></div>
+  <div class="tip" id="tip"><span>Przeciągaj tło, aby przesuwać · Ctrl/⌘ + kółko lub dwa palce = zoom · ▲ na karcie zwija przodków</span><button id="tipX" title="Ukryj">×</button></div>
   <aside id="panel">
     <div class="panelHead"><h2 id="pTitle">Osoba</h2><button id="pClose" title="Zamknij" aria-label="Zamknij">×</button></div>
     <div class="sub" id="pSub"></div>
@@ -520,6 +521,17 @@ document.getElementById("tKids").onclick=()=>{ const L=expandedKids(), show=!any
 document.getElementById("tCompact").onclick=()=>{ ui.compact=!ui.compact; saveUi(); render(); requestAnimationFrame(home); };
 function home(){ const z=ui.zoom; wrap.scrollLeft=rootPos.x*z-wrap.clientWidth/2; wrap.scrollTop=(rootPos.y+60)*z-wrap.clientHeight+40; }
 wrap.addEventListener("wheel",e=>{ if(e.ctrlKey||e.metaKey){ e.preventDefault(); const r=wrap.getBoundingClientRect(); setZoom(ui.zoom*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top); } },{passive:false});
+/* Pinch zooms the tree around the fingers. If the page itself is zoomed in (e.g. after viewing a scan), the browser keeps the gesture so it can be zoomed back. */
+const pageZoomed=()=>!!window.visualViewport&&window.visualViewport.scale>1.01;
+if(window.visualViewport) window.visualViewport.addEventListener("resize",()=>document.documentElement.classList.toggle("pageZoomed",pageZoomed()));
+let pinch=null;
+function pinchState(e){ const [a,b]=e.touches, r=wrap.getBoundingClientRect(); return {d:Math.max(1,Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY)),x:(a.clientX+b.clientX)/2-r.left,y:(a.clientY+b.clientY)/2-r.top}; }
+function endPinch(){ if(!pinch) return; pinch=null; wrap.style.overflow=""; }
+wrap.addEventListener("touchstart",e=>{ if(e.touches.length!==2||pageZoomed()) return endPinch(); e.preventDefault(); pinch=pinchState(e); wrap.style.overflow="hidden"; },{passive:false});
+wrap.addEventListener("touchmove",e=>{ if(!pinch||e.touches.length!==2) return; if(e.cancelable) e.preventDefault();
+  const s=pinchState(e); wrap.scrollLeft-=s.x-pinch.x; wrap.scrollTop-=s.y-pinch.y; setZoom(ui.zoom*s.d/pinch.d,s.x,s.y); pinch=s; },{passive:false});
+["touchend","touchcancel"].forEach(n=>wrap.addEventListener(n,endPinch));
+wrap.addEventListener("gesturestart",e=>{ if(!pageZoomed()) e.preventDefault(); });   // Safari
 let dragging=false,dragMoved=false,dsx=0,dsy=0,dsl=0,dst=0,raf=0,pendX=0,pendY=0;
 wrap.addEventListener("pointerdown",e=>{ if(e.button!==0||e.pointerType==="touch") return; if(e.target.closest("input,textarea,button,select")) return; dragging=true; dragMoved=false; dsx=e.clientX; dsy=e.clientY; dsl=wrap.scrollLeft; dst=wrap.scrollTop; });
 window.addEventListener("pointermove",e=>{ if(!dragging) return; const dx=e.clientX-dsx, dy=e.clientY-dsy;
