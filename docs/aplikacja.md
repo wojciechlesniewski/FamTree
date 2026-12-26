@@ -36,9 +36,9 @@ docker compose up -d --build    # http://localhost:8080
 - Port jest otwarty tylko na samym serwerze (`127.0.0.1`). O dostępie z innych urządzeń decyduje wpis `ports` w `docker-compose.yml`.
 - Po zmianie `index.html` lub `server.py` uruchom ponownie z `--build`.
 
-Drzewa są w wolumenie Dockera `data`, podpiętym jako `/app/data`. `docker compose down` go nie usuwa, ale `docker compose down -v` tak.
+Drzewa są w katalogu `data/` obok plików aplikacji. Docker utworzy go przy pierwszym uruchomieniu.
 
-Bez Dockera i hasła, z dostępem tylko z tego komputera: `python3 server.py`. Drzewa są wtedy w katalogu `data/` w repozytorium.
+Bez Dockera i hasła, z dostępem tylko z tego komputera: `python3 server.py`.
 
 ## Zapis na serwerze
 
@@ -52,7 +52,7 @@ Bez Dockera i hasła, z dostępem tylko z tego komputera: `python3 server.py`. D
 | `data/trees/history/<id>/` | poprzednie wersje (najwyżej co 10 minut i przed usunięciem osób lub drzewa; ostatnie 200). Przywracanie: „Wczytaj…” |
 | `data/trees/files/` | skany i zdjęcia, każdy raz. Nie są kasowane, bo mogą być potrzebne w historii |
 
-Kopia zapasowa to kopia katalogu `data/`. Z Dockera: `mkdir -p data && docker compose cp famtree:/app/data ./data/backup`. Historia leży na tym samym dysku, więc jej nie zastępuje.
+Kopia zapasowa to kopia katalogu `data/`. Historia leży na tym samym dysku, więc jej nie zastępuje.
 
 ## Pierwsze dane
 
