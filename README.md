@@ -5,20 +5,7 @@ W pięć dni, zaczynając od kilku kartek z notatkami i dwóch odpisów aktów z
 - **aplikację** do prowadzenia drzewa (`index.html` i mały serwer `server.py`, wspólny dla wszystkich urządzeń),
 - **poradnik**: od czego zacząć, jak szukać w Genetece i w archiwach, jak oceniać pewność ustaleń,
 - **narzędzia** do odpytywania Geneteki z konsoli,
-- **umiejętności (skills) i zasady dla Claude Code**, żeby asystent AI szukał rzetelnie i niczego nie zmyślał,
-- **drzewo przykładowe**: prawdziwy wynik takiej pracy, bez osób żyjących.
-
-## Zobacz przykład
-
-[Uruchom aplikację](docs/aplikacja.md#uruchomienie). Przy pierwszym starcie wczyta się drzewo przykładowe.
-
-Drzewo przykładowe (`przyklad/pakiet.json`) ma 242 osoby i 95 źródeł, a najstarsza data w nim to 1723 r. Obejmuje okolice Włoszczowy (parafie Czarnca, Kluczewsko, Kurzelów, Łopuszno). Osoby żyjące są ukryte jako puste karty „Osoba prywatna”, a skany dokumentów usunięte. Kliknij dowolną osobę, żeby zobaczyć:
-
-- przypięte źródła z surowymi wierszami indeksu i procentem pewności,
-- uwagi z blokami „Badania RRRR-MM-DD: sprawdzono…, brak…, następny krok…” przy każdej luce,
-- hipotezy opisane jako hipotezy („do potwierdzenia (60%)”).
-
-Twoje dane zostają na Twoim serwerze, w katalogu `data/`.
+- **umiejętności (skills) i zasady dla Claude Code**, żeby asystent AI szukał rzetelnie i niczego nie zmyślał.
 
 ## Zacznij własne drzewo
 
@@ -45,7 +32,6 @@ Twoje dane zostają na Twoim serwerze, w katalogu `data/`.
 | `index.html` | Aplikacja „Drzewo rodzinne — edytor”. Opis: [docs/aplikacja.md](docs/aplikacja.md) |
 | `server.py`, `docker-compose.yml` | Serwer: drzewa w plikach, dostęp z każdego urządzenia |
 | `docs/format-danych.md` | Format pliku JSON drzewa |
-| `przyklad/pakiet.json` | Drzewo przykładowe (aplikacja wczytuje je sama, gdy nie ma własnych danych) |
 | `poradnik/` | Poradnik szukania przodków |
 | `narzedzia/geneteka/` | `gq.py`: zapytanie do Geneteki z konsoli; `harvest.py`: wszystkie akty dla nazwiska |
 | `narzedzia/tropiciel/` | Tropiciel: automatyczne szukanie przodków w Genetece, bez AI |
@@ -67,8 +53,8 @@ Narzędzia wymagają tylko Pythona 3 (wydruki PDF dodatkowo `reportlab`).
 
 ## Podziękowania
 
-Indeksy, z których powstało drzewo przykładowe, stworzyli wolontariusze [Geneteki](https://geneteka.genealodzy.pl) i Polskiego Towarzystwa Genealogicznego. Jeśli te narzędzia Ci pomogą, rozważ wsparcie PTG darowizną albo własnym indeksowaniem. I odpytuj serwis spokojnie: [zasady są tutaj](poradnik/2-geneteka.md#nie-obciążaj-serwisu).
+Indeksy, na których opiera się poradnik, stworzyli wolontariusze [Geneteki](https://geneteka.genealodzy.pl) i Polskiego Towarzystwa Genealogicznego. Jeśli te narzędzia Ci pomogą, rozważ wsparcie PTG darowizną albo własnym indeksowaniem. I odpytuj serwis spokojnie: [zasady są tutaj](poradnik/2-geneteka.md#nie-obciążaj-serwisu).
 
 ## Licencja
 
-Kod: MIT (plik `LICENSE`). Poradnik i drzewo przykładowe: CC BY 4.0.
+Kod: MIT (plik `LICENSE`). Poradnik: CC BY 4.0.

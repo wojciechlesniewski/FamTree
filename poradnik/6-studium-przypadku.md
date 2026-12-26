@@ -1,7 +1,5 @@
 # 6. Studium przypadku: od odpisu z 2012 r. do ślubu z 1780 r.
 
-Ta gałąź jest w drzewie przykładowym. Otwórz [aplikację](../docs/aplikacja.md#uruchomienie), znajdź Zygmunta Walczyka i idź w górę przez jego matkę. Przy każdej osobie są źródła, o których mowa niżej.
-
 ## Punkt startu
 
 Odpis skrócony aktu zgonu z USC (2012): Zygmunt Walczyk, ur. 16.12.1922 w Łachowie, rodzice Franciszek i Antonina z domu Zakrocka.

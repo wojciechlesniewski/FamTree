@@ -5,7 +5,7 @@ description: Use when adding or changing people, sources or notes in a family tr
 
 # Zasady zapisu do drzewa
 
-Dane użytkownika: `data/` (poza gitem). Format: `docs/format-danych.md`. Pomocnik: `narzedzia/drzewo.py`. Wzór dobrze opisanych osób i źródeł: `przyklad/pakiet.json`.
+Dane użytkownika: `data/` (poza gitem). Format: `docs/format-danych.md`. Pomocnik: `narzedzia/drzewo.py`.
 
 ## Reguły
 1. Pewność: pola osoby tylko ≥70%; 30–69% tylko w `uwagi` jako „do potwierdzenia (NN%)”; <30% nie zapisuj. Pewność łańcucha ogranicza najsłabsze ogniwo.

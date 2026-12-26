@@ -6,7 +6,7 @@ Dane są na Twoim serwerze, w katalogu `data/`. Nie trafiają nigdzie indziej, p
 
 ## Pierwsze kroki
 
-1. Otwórz aplikację. Przy pierwszym uruchomieniu wczyta się drzewo przykładowe.
+1. Otwórz aplikację. Przy pierwszym uruchomieniu powstanie puste drzewo „Moje drzewo”.
 2. Lista drzew u góry: „+ Nowe puste drzewo”. Jedno okno może trzymać wiele drzew.
 3. Dodawanie osób: przyciski „+ ojciec”, „+ matka”, „+ rodz.” na karcie (w trybie zwartym w panelu osoby).
 4. Kliknij kartę, żeby edytować dane, uwagi i przypięte źródła.
@@ -56,7 +56,7 @@ Kopia zapasowa to kopia katalogu `data/`. Z Dockera: `mkdir -p data && docker co
 
 ## Pierwsze dane
 
-Gdy na serwerze nie ma jeszcze żadnego drzewa, aplikacja wczytuje `data/pakiet.json` (eksport drzewa lub wszystkich drzew), a jeśli go nie ma, drzewo przykładowe `przyklad/pakiet.json`. Ten sam plik można dodać później przyciskiem „Wczytaj plik z serwera” w oknie „Wczytaj…”.
+Gdy na serwerze nie ma jeszcze żadnego drzewa, aplikacja wczytuje `data/pakiet.json` (eksport drzewa lub wszystkich drzew), a jeśli go nie ma, tworzy puste drzewo. Ten sam plik można dodać później przyciskiem „Wczytaj plik z serwera” w oknie „Wczytaj…”.
 
 ## Publikacja bez osób żyjących
 

@@ -1,8 +1,6 @@
 # Dane rodzinne nie trafiają do repozytorium (prywatność).
-# Wyjątek: przyklad/ — drzewo przykładowe bez osób żyjących (tools/anonimizuj.py).
 *.json
 !package.json
-!przyklad/*.json
 !narzedzia/tropiciel/seed-przyklad.json
 *.ged
 *.ged.txt

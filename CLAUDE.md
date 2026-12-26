@@ -11,7 +11,7 @@ Odpowiadaj w języku użytkownika (domyślnie po polsku).
 3. **Surowe dowody.** Przy każdym ustaleniu zapisz źródło w `sources` (wiersze z Geneteki 1:1 razem z podpowiedziami, adres zapytania, skan jako dataURL) i przypnij je do osoby w `zrodla` z notatką i procentem.
 4. **Pełne dane.** Dla każdej osoby pobieraj wszystko, co dostępne: rodzeństwo, wszystkie małżeństwa, zgony (także dzieci), podpowiedzi z Geneteki.
 5. **Nie zmyślaj.** Przypuszczenie musi opierać się na czymś, co użytkownik może sprawdzić. Hipotezy oznaczaj jako hipotezy. Gdy dane rodzinne są dwuznaczne, zapytaj użytkownika.
-6. **Dane rodzinne nie trafiają do gita.** Trzymaj je w `data/` (jest w `.gitignore`, tak jak `*.json`, skany i PDF). Nie dodawaj wyjątków do `.gitignore` bez wyraźnej prośby. Do `przyklad/` trafia wyłącznie wynik `tools/anonimizuj.py`, przejrzany przez użytkownika.
+6. **Dane rodzinne nie trafiają do gita.** Trzymaj je w `data/` (jest w `.gitignore`, tak jak `*.json`, skany i PDF). Nie dodawaj wyjątków do `.gitignore` bez wyraźnej prośby.
 7. **Geneteka.** Jedno połączenie, ≥1,2 s przerwy, ponawianie z rosnącym odstępem, ≤25 zapytań na minutę. Najpierw sprawdź, czy wynik nie jest już zapisany na dysku. Szczegóły: `poradnik/2-geneteka.md`.
 8. **Nowa wersja zamiast nadpisania.** Każda zmiana drzewa to nowy plik `data/drzewo-RRRR-MM-DD-vNN.json`. Nie przenumerowuj osób: skrypty i notatki odwołują się do stałych id.
 
@@ -22,7 +22,6 @@ Odpowiadaj w języku użytkownika (domyślnie po polsku).
 | `index.html` | Aplikacja (jeden plik, bez zależności i budowania). Opis: `docs/aplikacja.md` |
 | `server.py` | Serwer aplikacji (biblioteka standardowa Pythona): logowanie, drzewa w `data/trees/`. Nie zmieniaj tych plików skryptami: zapisz nową wersję w `data/`, a użytkownik wczyta ją w aplikacji |
 | `docs/format-danych.md` | Format JSON drzewa (v2) |
-| `przyklad/pakiet.json` | Drzewo przykładowe bez osób żyjących; wzór uwag i źródeł |
 | `data/` | Dane użytkownika (poza gitem). `data/pakiet.json` aplikacja wczytuje sama, gdy na serwerze nie ma jeszcze drzew |
 | `narzedzia/geneteka/gq.py`, `harvest.py` | Zapytania do Geneteki |
 | `narzedzia/tropiciel/` | Automatyczne szukanie przodków bez LLM |
@@ -55,4 +54,4 @@ python3 tools/make_pdf.py data/drzewo.json wynik.pdf <id_osoby>
 python3 tools/anonimizuj.py data/drzewo.json data/publiczne.json [--poprawki data/poprawki.json]
 ```
 
-Po zmianie `index.html` sprawdź w przeglądarce, że drzewo przykładowe się wczytuje i konsola nie pokazuje błędów.
+Po zmianie `index.html` sprawdź w przeglądarce, że drzewo się wczytuje i konsola nie pokazuje błędów.

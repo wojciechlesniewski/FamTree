@@ -170,8 +170,8 @@ class Handler(BaseHTTPRequestHandler):
             if data is not None: return self.reply(200, data, image_type(data), Cache_Control='private, max-age=31536000, immutable')
         elif item in ('/', '/index.html'):
             return self.reply(200, (APP / 'index.html').read_bytes(), 'text/html; charset=utf-8')
-        elif item in ('/data/pakiet.json', '/przyklad/pakiet.json'):
-            path = Path(self.data_dir) / 'pakiet.json' if item.startswith('/data') else APP / item[1:]
+        elif item == '/data/pakiet.json':
+            path = Path(self.data_dir) / 'pakiet.json'
             if path.is_file(): return self.reply(200, path.read_bytes())
         self.reply(404, {'error': 'not found'})
 
