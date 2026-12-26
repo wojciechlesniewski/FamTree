@@ -30,6 +30,7 @@
 
 - Kopia wielu drzew: `{"app":"drzewo-rodzinne","kind":"kolekcja","version":2,"trees":[…]}`.
 - Pliki w wersji 1 (bez `sources`) są wczytywane i migrowane automatycznie; puste pola można pomijać.
+- Dziecko osoby z rodzeństwa to zwykła osoba, która ma tę osobę w `ojciecId` albo `matkaId` i puste `rodzenstwoOf`.
 - `marriages` można pominąć (starsze pliki go nie mają). Osoba może mieć wiele wpisów. Dowód (`akt-sl`) przypnij do osób w `zrodla`.
 - Na serwerze (`data/trees/*.json`) załącznik ma puste `data` i pole `fileId`: nazwę pliku w `data/trees/files/`. Eksport z aplikacji ma skany w środku.
 - Zasada: w polach osoby tylko fakty potwierdzone; hipotezy w `uwagi` z dopiskiem „do potwierdzenia”, a dowód jako źródło.

@@ -41,6 +41,8 @@
   .card.sel{outline:3px solid var(--hl);outline-offset:1px}
   .card.sib{width:150px;background:var(--sib);padding:6px 8px 5px}
   .card.sib .nm{font-size:12.5px}
+  .card.sib .acts{margin-top:4px}
+  .card.kid{width:136px;background:var(--card)}
   .card .role{font-size:10px;text-transform:uppercase;letter-spacing:.06em;color:var(--muted);font-weight:650;display:flex;justify-content:space-between;align-items:center;gap:4px}
   .card .rt{display:flex;gap:3px;align-items:center}
   .card .badge{font-size:10px;letter-spacing:0;text-transform:none;font-weight:600;background:#eef4f8;color:var(--m);border-radius:4px;padding:0 4px}
@@ -56,6 +58,7 @@
   .ph:hover{border-color:var(--ink);color:var(--ink)}
   #chart.compact .card{width:150px;padding:4px 7px 4px;border-radius:7px}
   #chart.compact .card.sib{width:120px;padding:3px 6px}
+  #chart.compact .card.kid{width:106px}
   #chart.compact .card .role{font-size:8.5px}
   #chart.compact .card .badge{font-size:8.5px;padding:0 3px}
   #chart.compact .card .nm{font-size:12px;line-height:1.2;margin-top:1px}
@@ -142,7 +145,7 @@
   <button id="btnSources" title="Biblioteka źródeł i dowodów">Źródła</button>
   <button class="primary" id="btnExport">Eksport…</button>
   <button id="btnImport">Wczytaj…</button>
-  <span class="zoomc"><button id="zOut" title="Pomniejsz">−</button><span id="zLbl" style="min-width:38px;text-align:center">100%</span><button id="zIn" title="Powiększ">+</button><button id="zFit">Dopasuj</button><button id="tSib" class="tgl" title="Pokaż / ukryj karty rodzeństwa">Rodzeństwo</button><button id="tCompact" class="tgl" title="Mniejsze karty i ciaśniejszy układ">Zwarty</button><button id="zHome">Wyśrodkuj</button></span>
+  <span class="zoomc"><button id="zOut" title="Pomniejsz">−</button><span id="zLbl" style="min-width:38px;text-align:center">100%</span><button id="zIn" title="Powiększ">+</button><button id="zFit">Dopasuj</button><button id="tSib" class="tgl" title="Pokaż / ukryj karty rodzeństwa">Rodzeństwo</button><button id="tKids" class="tgl" title="Rozwiń / zwiń dzieci wszystkich osób z rodzeństwa">Dzieci rodzeństwa</button><button id="tCompact" class="tgl" title="Mniejsze karty i ciaśniejszy układ">Zwarty</button><button id="zHome">Wyśrodkuj</button></span>
   <span class="spacer"></span>
   <span class="status" id="status"></span>
 </header>
@@ -189,6 +192,7 @@
       <button id="aOjciec">+ ojciec</button>
       <button id="aMatka">+ matka</button>
       <button id="aRodz">+ rodzeństwo</button>
+      <button id="aChild" title="Dziecko osoby z rodzeństwa">+ dziecko</button>
     </div>
     <div class="actions">
       <button id="aBranch" title="Drzewo od tej osoby (także rodzeństwa) — plik, link lub nowe drzewo">Drzewo od tej osoby → eksport / link</button>
@@ -271,10 +275,23 @@ const SUP="⁰¹²³⁴⁵⁶⁷⁸⁹";
 function sup(n){ return String(n).split("").map(c=>SUP[+c]).join(""); }
 /* numeracja Kekulégo (Ahnentafel): osoba wyjściowa 1, ojciec = 2n, matka = 2n+1 */
 let kekule=new Map();
-function computeKekule(){ kekule=new Map(); const q=[[db.rootId,1]]; while(q.length){ const [id,n]=q.shift(); if(kekule.has(id)||n>1e9) continue; kekule.set(id,n); const p=P(id); if(!p) continue; if(p.ojciecId) q.push([p.ojciecId,2*n]); if(p.matkaId) q.push([p.matkaId,2*n+1]); } }
+function computeKekule(){ kekule=new Map(); const q=[[db.rootId,1]]; while(q.length){ const [id,n]=q.shift(); if(kekule.has(id)||n>1e9) continue; kekule.set(id,n); const p=P(id); if(!p) continue; if(p.ojciecId) q.push([p.ojciecId,2*n]); if(p.matkaId) q.push([p.matkaId,2*n+1]); } computeSideFamilies(); }
+/* Side families: descendants of siblings. A child points to the sibling through ojciecId/matkaId; people on the direct line are never listed here. */
+let sideParent=new Map(), sideKids=new Map();
+function computeSideFamilies(){ sideParent=new Map(); sideKids=new Map(); const q=db.persons.filter(p=>p.rodzenstwoOf).map(p=>p.id);
+  while(q.length){ const id=q.shift(); const kids=db.persons.filter(c=>(c.ojciecId===id||c.matkaId===id)&&!c.rodzenstwoOf&&!kekule.has(c.id)&&!sideParent.has(c.id));
+    if(kids.length) sideKids.set(id,kids); kids.forEach(c=>{ sideParent.set(c.id,id); q.push(c.id); }); } }
+function kidsOf(id){ return sideKids.get(id)||[]; }
+function descendantsOf(id){ return kidsOf(id).flatMap(c=>[c,...descendantsOf(c.id)]); }
+function expandedKids(){ ui.expandedKids=ui.expandedKids||{}; return ui.expandedKids[db.id]||(ui.expandedKids[db.id]=[]); }
+function toggleKids(id){ const L=expandedKids(), i=L.indexOf(id); if(i>=0) L.splice(i,1); else L.push(id); saveUi(); render(true); }
+function anyKidsShown(){ return ui.showSibs!==false&&expandedKids().some(id=>sideKids.has(id)); }
+/* Makes the card of a sibling's descendant visible by expanding every family above it. */
+function reveal(id){ computeKekule(); if(!sideParent.has(id)) return; const L=expandedKids(); for(let x=sideParent.get(id);x;x=sideParent.get(x)) if(!L.includes(x)) L.push(x); ui.showSibs=true; saveUi(); render(true); }
 function roleFull(p){
   if(p.id===db.rootId) return "osoba wyjściowa";
   if(p.rodzenstwoOf) return p.plec==="K"?"siostra":p.plec==="M"?"brat":"rodzeństwo";
+  if(sideParent.has(p.id)) return p.plec==="K"?"córka":p.plec==="M"?"syn":"dziecko";
   if(!childOf(p.id)) return "";
   const gen=genOf(p.id); const base=p.plec==="K"?"matka":p.plec==="M"?"ojciec":"rodzic";
   if(gen===1) return base; const g=p.plec==="K"?"babcia":p.plec==="M"?"dziadek":"dziadek/babcia";
@@ -285,8 +302,8 @@ function roleOf(p){  /* krótka etykieta: od 3× „pra” zapis pra³dziadek, p
   if(m && m[1].length/3>=3) return "pra"+sup(m[1].length/3)+m[2];
   return full;
 }
-function roleTitle(p){ const f=roleFull(p); if(!f) return ""; const n=kekule.get(p.id); const gen=p.rodzenstwoOf?null:genOf(p.id);
-  return f+(gen?` · pokolenie ${gen} od osoby wyjściowej`:"")+(n?` · nr przodka ${n} (numeracja Kekulégo)`:""); }
+function roleTitle(p){ const f=roleFull(p); if(!f) return ""; const n=kekule.get(p.id); const side=sideParent.get(p.id), gen=p.rodzenstwoOf||side?null:genOf(p.id);
+  return f+(side?` · rodzic: ${nameOf(P(side))}`:"")+(gen?` · pokolenie ${gen} od osoby wyjściowej`:"")+(n?` · nr przodka ${n} (numeracja Kekulégo)`:""); }
 function pewnosc(p){ const v=p.zrodla.map(c=>c.p).filter(x=>x!==""&&x!=null); return v.length?Math.max(...v):null; }
 function pewKol(v){ return v==null?"":v>=85?"#2e7d32":v>=70?"#7a8f1f":v>=50?"#b07a00":"#b33a3a"; }
 function typLabel(t){ const x=SRC_TYPES.find(a=>a[0]===t); return x?x[1]:(t||""); }
@@ -378,14 +395,15 @@ async function addTree(t,switchTo){ if(!/^[A-Za-z0-9_-]{1,80}$/.test(typeof t.id
 /* ===================== RENDER (własny układ) ===================== */
 let CARD_W=190, SIB_W=150, PH_W=150, GAP_S=12, PGAP=40, VGAP=56, PAD=40, SIB_PER_COL=4, SIB_VGAP=8;
 function setDims(){ const c=!!ui.compact; CARD_W=c?150:190; SIB_W=c?120:150; PH_W=c?110:150; GAP_S=c?6:12; PGAP=c?12:28; VGAP=c?30:52; PAD=c?20:40; SIB_PER_COL=c?6:4; SIB_VGAP=c?4:8; }
+const KID_INDENT=14;   // matches the width difference between .card.sib and .card.kid
 const tree=document.getElementById("tree"), lines=document.getElementById("lines"), chart=document.getElementById("chart"), sizer=document.getElementById("sizer"), wrap=document.getElementById("wrap");
 let layoutW=0, layoutH=0, rootPos={x:0,y:0};
 function isCollapsed(id){ return collapsedList().includes(id); }
 function toggleCollapse(id){ const L=collapsedList(), i=L.indexOf(id); if(i>=0) L.splice(i,1); else L.push(id); saveUi(); render(true); }
 function ancestorsCount(id,seen){ seen=seen||new Set(); const p=P(id); if(!p||seen.has(id)) return 0; seen.add(id); let n=0; if(p.ojciecId){n+=1+ancestorsCount(p.ojciecId,seen);} if(p.matkaId){n+=1+ancestorsCount(p.matkaId,seen);} return n; }
 function btn(t,fn){ const b=document.createElement("button"); b.textContent=t; b.onclick=e=>{e.stopPropagation();fn();}; return b; }
-function cardEl(p,isSib){
-  const d=document.createElement("div"); d.className="card "+(p.plec||"")+(isSib?" sib":"")+(p.id===selId?" sel":""); d.dataset.id=p.id;
+function cardEl(p,isSib,isKid){
+  const d=document.createElement("div"); d.className="card "+(p.plec||"")+(isSib?" sib":"")+(isKid?" kid":"")+(p.id===selId?" sel":""); d.dataset.id=p.id;
   const name=fullNameHtml(p); const ln=[];
   if(p.urData||p.urMiejsce) ln.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", "));
   const marr=marriageLines(p.id), marrTitles=marriageLines(p.id,true); ln.push(...marr);
@@ -394,9 +412,12 @@ function cardEl(p,isSib){
   if(!isSib){ const known=sibsOf(p.id).length; const total=p.lrodz!==""&&p.lrodz!=null?Number(p.lrodz):null;
     if(total!=null||known) lx.push("rodzeństwo: "+(total!=null?total:known)+(total!=null&&known<total?` (znane: ${known})`:"")); }
   const hasPar=!isSib&&(p.ojciecId||p.matkaId);
-  const colBtn=hasPar?`<span class="col" title="${isCollapsed(p.id)?"rozwiń przodków":"zwiń przodków"}">${isCollapsed(p.id)?"▼ "+ancestorsCount(p.id):"▲"}</span>`:"";
+  const kids=isSib?kidsOf(p.id).length:0, open=kids&&expandedKids().includes(p.id);
+  const colBtn=kids?`<span class="col" title="${open?"zwiń dzieci":"rozwiń dzieci"}">${open?"▲":"▼ "+kids}</span>`:hasPar?`<span class="col" title="${isCollapsed(p.id)?"rozwiń przodków":"zwiń przodków"}">${isCollapsed(p.id)?"▼ "+ancestorsCount(p.id):"▲"}</span>`:"";
   const pw=pewnosc(p); const badge=p.zrodla.length?`<span class="badge" title="przypięte źródła · najwyższa pewność"><span class="zr">źr. ${p.zrodla.length}${pw!=null?" · ":""}</span>${pw!=null?`<b style="color:${pewKol(pw)}">${pw}%</b>`:""}</span>`:"";
   const kn=kekule.get(p.id); d.innerHTML=`<div class="role"><span title="${esc(roleTitle(p))}">${esc(roleOf(p))}${kn&&kn>1&&!isSib?` <span class="kn" style="font-weight:500;letter-spacing:0;opacity:.75">· ${kn}</span>`:""}</span><span class="rt">${badge}${colBtn}</span></div><div class="nm${name?"":" empty"}">${name||"(bez imienia)"}</div>${ln.map(l=>`<div class="ln" title="${esc(marrTitles[marr.indexOf(l)]||l)}">${esc(l)}</div>`).join("")}${lx.map(l=>`<div class="ln x" title="${esc(l)}">${esc(l)}</div>`).join("")}`;
+  if(kids) d.querySelector(".col").onclick=e=>{e.stopPropagation();toggleKids(p.id);};
+  if(isSib&&!isKid){ const a=document.createElement("div"); a.className="acts"; a.appendChild(btn("+ dziecko",()=>addChild(p.id))); d.appendChild(a); }
   if(hasPar) d.querySelector(".col").onclick=e=>{e.stopPropagation();toggleCollapse(p.id);};
   if(!isSib){ const a=document.createElement("div"); a.className="acts";
     if(!p.ojciecId) a.appendChild(btn("+ ojciec",()=>addParent(p.id,"M")));
@@ -409,7 +430,8 @@ function phEl(t,fn){ const d=document.createElement("div"); d.className="ph"; d.
 function build(id,seen){
   const p=P(id); seen.add(id); const n={id,p,el:cardEl(p,false),sibs:[],F:null,M:null,phF:null,phM:null};
   tree.appendChild(n.el);
-  if(ui.showSibs!==false) sibsOf(id).forEach(s=>{ const e=cardEl(s,true); tree.appendChild(e); n.sibs.push({p:s,el:e}); });
+  if(ui.showSibs!==false) sibsOf(id).forEach(s=>{ const e=cardEl(s,true); tree.appendChild(e); const b={p:s,el:e,kids:[]}; n.sibs.push(b);
+    const add=(par,lvl)=>{ if(expandedKids().includes(par.p.id)) kidsOf(par.p.id).forEach(c=>{ const k={p:c,el:cardEl(c,true,true),lvl,par}; tree.appendChild(k.el); b.kids.push(k); add(k,lvl+1); }); }; add(b,1); });
   if(!isCollapsed(id)&&(p.ojciecId||p.matkaId)){
     if(p.ojciecId&&!seen.has(p.ojciecId)) n.F=build(p.ojciecId,seen); else if(!p.ojciecId&&!ui.compact){ n.phF=phEl("+ dodaj ojca",()=>addParent(id,"M")); tree.appendChild(n.phF); }
     if(p.matkaId&&!seen.has(p.matkaId)) n.M=build(p.matkaId,seen); else if(!p.matkaId&&!ui.compact){ n.phM=phEl("+ dodaj matkę",()=>addParent(id,"K")); tree.appendChild(n.phM); }
@@ -417,10 +439,12 @@ function build(id,seen){
   return n;
 }
 function measure(n){
-  n.h=n.el.offsetHeight; n.sibs.forEach(s=>s.h=s.el.offsetHeight);
-  n.cols=[]; n.sibs.forEach((s,i)=>{ const c=Math.floor(i/SIB_PER_COL); (n.cols[c]=n.cols[c]||[]).push(s); });
-  n.rowW=CARD_W+(n.cols.length?n.cols.length*(SIB_W+GAP_S):0);
-  n.rowH=Math.max(n.h,...n.cols.map(c=>c.reduce((a,s)=>a+s.h,0)+(c.length-1)*SIB_VGAP));
+  n.h=n.el.offsetHeight; n.sibs.forEach(s=>{ s.h=s.el.offsetHeight; s.kids.forEach(k=>k.h=k.el.offsetHeight); });
+  /* A column holds SIB_PER_COL cards; an expanded family counts with all its cards and is never split. */
+  n.cols=[]; let rows=Infinity; n.sibs.forEach(s=>{ const size=1+s.kids.length; if(rows+size>SIB_PER_COL){ n.cols.push([]); rows=0; } n.cols[n.cols.length-1].push(s); rows+=size; });
+  n.colW=n.cols.map(c=>SIB_W+KID_INDENT*Math.max(0,...c.flatMap(s=>s.kids.map(k=>k.lvl-1))));
+  n.rowW=CARD_W+n.colW.reduce((a,w)=>a+w+GAP_S,0);
+  n.rowH=Math.max(n.h,...n.cols.map(c=>{ const cards=c.flatMap(s=>[s,...s.kids]); return cards.reduce((a,s)=>a+s.h,0)+(cards.length-1)*SIB_VGAP; }));
   if(n.F) measure(n.F); if(n.M) measure(n.M);
   n.phH=0; if(n.phF) n.phH=n.phF.offsetHeight; if(n.phM) n.phH=Math.max(n.phH,n.phM.offsetHeight);
 }
@@ -445,7 +469,7 @@ function layout(n){
 function rowHeights(n,g,H){ H[g]=Math.max(H[g]||0,n.rowH); if(n.F) rowHeights(n.F,g+1,H); if(n.M) rowHeights(n.M,g+1,H); if(n.phF||n.phM) H[g+1]=Math.max(H[g+1]||0,n.phH||40); }
 function place(n,x0,g,Y){
   n.x=x0+n.cardLeft; n.y=Y[g]; n.el.style.left=n.x+"px"; n.el.style.top=n.y+"px";
-  n.cols.forEach((c,ci)=>{ let y=n.y; c.forEach(s=>{ s.x=n.x+CARD_W+GAP_S+ci*(SIB_W+GAP_S); s.y=y; s.el.style.left=s.x+"px"; s.el.style.top=s.y+"px"; y+=s.h+SIB_VGAP; }); });
+  let sx=n.x+CARD_W+GAP_S; n.cols.forEach((c,ci)=>{ let y=n.y; c.flatMap(s=>[s,...s.kids]).forEach(s=>{ s.x=sx+(s.lvl||0)*KID_INDENT; s.y=y; s.el.style.left=s.x+"px"; s.el.style.top=s.y+"px"; y+=s.h+SIB_VGAP; }); sx+=n.colW[ci]+GAP_S; });
   const px=x0+n.pOff;
   if(n.F) place(n.F,px,g+1,Y); else if(n.phF){ n.phF.style.left=px+"px"; n.phF.style.top=Y[g+1]+"px"; n.phFx=px; n.phFy=Y[g+1]; }
   if(n.M) place(n.M,px+n.mOff,g+1,Y); else if(n.phM){ const mx=px+n.mOff; n.phM.style.left=mx+"px"; n.phM.style.top=Y[g+1]+"px"; n.phMx=mx; n.phMy=Y[g+1]; }
@@ -458,14 +482,15 @@ function drawLines(n,out){
     out.d+=`M${cx},${n.y} V${midY} `; const xs=parents.map(q=>q.x); out.d+=`M${Math.min(...xs,cx)},${midY} H${Math.max(...xs,cx)} `;
     parents.forEach(q=>{ out.d+=`M${q.x},${q.b} V${midY} `; }); }
   if(n.cols.length){ const yb=n.y+20, busX=n.x+CARD_W+GAP_S/2; let lastY=yb;
-    n.cols.forEach(c=>c.forEach(s=>{ const sy=s.y+16; lastY=Math.max(lastY,sy); out.s+=`M${busX},${sy} H${s.x} `; }));
+    n.cols.forEach(c=>c.forEach(s=>{ const sy=s.y+16; lastY=Math.max(lastY,sy); out.s+=`M${busX},${sy} H${s.x} `;
+      s.kids.forEach(k=>{ out.d+=`M${k.par.x+KID_INDENT/2},${k.par.y+k.par.h} V${k.y+16} H${k.x} `; }); }));
     out.s+=`M${n.x+CARD_W},${yb} H${busX} V${lastY} `; }
   if(n.F) drawLines(n.F,out); if(n.M) drawLines(n.M,out);
 }
 function render(keepScroll){
   const sl=wrap.scrollLeft, st=wrap.scrollTop;
-  tree.innerHTML=""; lines.innerHTML=""; setDims(); chart.classList.toggle("compact",!!ui.compact); syncTgl();
-  computeKekule();
+  tree.innerHTML=""; lines.innerHTML=""; setDims(); chart.classList.toggle("compact",!!ui.compact);
+  computeKekule(); syncTgl();
   const root=build(db.rootId,new Set());
   measure(root); layout(root);
   const H=[]; rowHeights(root,0,H);
@@ -489,8 +514,9 @@ document.getElementById("zIn").onclick=()=>setZoom(ui.zoom*1.2);
 document.getElementById("zOut").onclick=()=>setZoom(ui.zoom/1.2);
 document.getElementById("zFit").onclick=()=>{ setZoom(Math.min((wrap.clientWidth-20)/layoutW,(wrap.clientHeight-20)/layoutH,1.5)); wrap.scrollLeft=0; wrap.scrollTop=0; };
 document.getElementById("zHome").onclick=home;
-function syncTgl(){ document.getElementById("tSib").classList.toggle("on",ui.showSibs!==false); document.getElementById("tCompact").classList.toggle("on",!!ui.compact); }
+function syncTgl(){ document.getElementById("tSib").classList.toggle("on",ui.showSibs!==false); document.getElementById("tKids").classList.toggle("on",anyKidsShown()); document.getElementById("tKids").disabled=!sideKids.size; document.getElementById("tCompact").classList.toggle("on",!!ui.compact); }
 document.getElementById("tSib").onclick=()=>{ ui.showSibs=ui.showSibs===false; saveUi(); render(); requestAnimationFrame(home); };
+document.getElementById("tKids").onclick=()=>{ const L=expandedKids(), show=!anyKidsShown(); L.length=0; if(show){ L.push(...sideKids.keys()); ui.showSibs=true; } saveUi(); render(); requestAnimationFrame(home); };
 document.getElementById("tCompact").onclick=()=>{ ui.compact=!ui.compact; saveUi(); render(); requestAnimationFrame(home); };
 function home(){ const z=ui.zoom; wrap.scrollLeft=rootPos.x*z-wrap.clientWidth/2; wrap.scrollTop=(rootPos.y+60)*z-wrap.clientHeight+40; }
 wrap.addEventListener("wheel",e=>{ if(e.ctrlKey||e.metaKey){ e.preventDefault(); const r=wrap.getBoundingClientRect(); setZoom(ui.zoom*(e.deltaY<0?1.1:1/1.1),e.clientX-r.left,e.clientY-r.top); } },{passive:false});
@@ -508,11 +534,14 @@ document.getElementById("tipX").onclick=()=>{ document.getElementById("tip").sty
 /* ===================== AKCJE NA OSOBACH ===================== */
 function addParent(childId,plec){ const c=P(childId); const np=newPerson({plec,nazwisko:plec==="M"?(c.nazwisko||""):""}); if(plec==="M") c.ojciecId=np.id; else c.matkaId=np.id; const L=collapsedList(), i=L.indexOf(childId); if(i>=0){ L.splice(i,1); saveUi(); } save(); render(true); select(np.id); scrollToCard(np.id); }
 function addSibling(id){ const p=P(id); const np=newPerson({rodzenstwoOf:id,nazwisko:p.nazwisko||""}); save(); render(true); select(np.id); }
+function addChild(id){ const p=P(id); const np=newPerson({[p.plec==="K"?"matkaId":"ojciecId"]:id,nazwisko:p.plec==="K"?"":(p.nazwisko||"")}); save(); reveal(np.id); select(np.id); scrollToCard(np.id); }
+/* The sex of a sibling may be filled in after the children: keep them in the matching parent field. */
+function fixParentField(p){ kidsOf(p.id).forEach(c=>{ if(p.plec==="K"&&c.ojciecId===p.id&&!c.matkaId){ c.matkaId=p.id; c.ojciecId=null; } else if(p.plec==="M"&&c.matkaId===p.id&&!c.ojciecId){ c.ojciecId=p.id; c.matkaId=null; } }); }
 function deletePerson(id){
   if(id===db.rootId) return setStatus("Nie można usunąć osoby wyjściowej.");
   const del=new Set(), stack=[id];
-  while(stack.length){ const x=stack.pop(); if(del.has(x)) continue; del.add(x); const q=P(x); if(!q) continue; if(q.ojciecId) stack.push(q.ojciecId); if(q.matkaId) stack.push(q.matkaId); sibsOf(x).forEach(s=>stack.push(s.id)); }
-  confirmDlg("Usunąć osobę?",`Usuniesz ${del.size} ${del.size===1?"osobę":"osób"} (razem z przodkami i rodzeństwem tej osoby). Źródła zostaną w bibliotece. Tego nie da się cofnąć — w razie wątpliwości najpierw zrób eksport.`,"Tak, usuń",()=>{
+  while(stack.length){ const x=stack.pop(); if(del.has(x)) continue; del.add(x); const q=P(x); if(!q) continue; kidsOf(x).forEach(c=>stack.push(c.id)); if(sideParent.has(x)) continue; if(q.ojciecId) stack.push(q.ojciecId); if(q.matkaId) stack.push(q.matkaId); sibsOf(x).forEach(s=>stack.push(s.id)); }
+  confirmDlg("Usunąć osobę?",`Usuniesz ${del.size} ${del.size===1?"osobę":"osób"} ${sideParent.has(id)||P(id).rodzenstwoOf?"(razem z dziećmi i dalszymi potomkami tej osoby)":"(razem z przodkami i rodzeństwem tej osoby oraz dziećmi rodzeństwa)"}. Źródła zostaną w bibliotece. Tego nie da się cofnąć — w razie wątpliwości najpierw zrób eksport.`,"Tak, usuń",()=>{
     db.marriages=pruneMarriages(db.marriages,new Set(db.persons.filter(p=>!del.has(p.id)).map(p=>p.id)),x=>P(x)?nameOf(P(x),true):"");
     db.persons=db.persons.filter(p=>!del.has(p.id)); db.persons.forEach(p=>{ if(del.has(p.ojciecId)) p.ojciecId=null; if(del.has(p.matkaId)) p.matkaId=null; });
     closePanel(); save(); render(true); });
@@ -527,8 +556,8 @@ function select(id){ selId=id; const p=P(id); if(!p) return;
   FIELDS.forEach(f=>{ document.getElementById("f_"+f).value=p[f]??""; });
   document.getElementById("pTitle").textContent=nameOf(p);
   document.getElementById("pSub").textContent=(roleTitle(p)||"")+"  ·  id "+p.id;
-  document.getElementById("aOjciec").disabled=!!p.ojciecId||!!p.rodzenstwoOf; document.getElementById("aMatka").disabled=!!p.matkaId||!!p.rodzenstwoOf;
-  document.getElementById("aRodz").disabled=!!p.rodzenstwoOf; document.getElementById("aSwap").disabled=!(p.ojciecId||p.matkaId);
+  const side=sideParent.has(p.id); document.getElementById("aOjciec").disabled=!!p.ojciecId||!!p.rodzenstwoOf||side; document.getElementById("aMatka").disabled=!!p.matkaId||!!p.rodzenstwoOf||side;
+  document.getElementById("aRodz").disabled=!!p.rodzenstwoOf; document.getElementById("aSwap").disabled=side||!(p.ojciecId||p.matkaId); document.getElementById("aChild").disabled=!side&&!p.rodzenstwoOf;
   document.getElementById("aDel").disabled=p.id===db.rootId; document.getElementById("aBranch").disabled=false;
   renderPanelMarriages(); renderPanelSources();
   const wasOpen=panel.classList.contains("open"); panel.classList.add("open");
@@ -537,7 +566,7 @@ function select(id){ selId=id; const p=P(id); if(!p) return;
 }
 function closePanel(){ if(!panel.classList.contains("open")) return; panel.classList.remove("open"); selId=null; render(true); }
 let rerenderTimer=null;
-FIELDS.forEach(f=>{ document.getElementById("f_"+f).addEventListener("input",e=>{ const p=P(selId); if(!p) return; p[f]=e.target.value; save();
+FIELDS.forEach(f=>{ document.getElementById("f_"+f).addEventListener("input",e=>{ const p=P(selId); if(!p) return; p[f]=e.target.value; if(f==="plec") fixParentField(p); save();
   document.getElementById("pTitle").textContent=nameOf(p); clearTimeout(rerenderTimer); rerenderTimer=setTimeout(()=>render(true),250); }); });
 /* The other parent of a shared child gets a row right away; the db.marriages record is created on first input. */
 function renderPanelMarriages(){
@@ -567,7 +596,8 @@ function renderPanelSources(){
 }
 document.getElementById("aOjciec").onclick=()=>addParent(selId,"M");
 document.getElementById("aMatka").onclick=()=>addParent(selId,"K");
-document.getElementById("aRodz").onclick=()=>addSibling(selId);
+document.getElementById("aRodz").onclick=()=>sideParent.has(selId)?addChild(sideParent.get(selId)):addSibling(selId);
+document.getElementById("aChild").onclick=()=>addChild(selId);
 document.getElementById("aSwap").onclick=()=>swapParents(selId);
 document.getElementById("aDel").onclick=()=>deletePerson(selId);
 document.getElementById("aClose").onclick=closePanel;
@@ -654,7 +684,7 @@ function drawTreeCanvas(maxPx,title){
   return cv;
 }
 function imageDialog(){
-  const sp=P(selId), anchor=sp&&sp.rodzenstwoOf?P(sp.rodzenstwoOf):sp;
+  const sp=P(selId), anchor=sp&&sideParent.has(sp.id)?null:sp&&sp.rodzenstwoOf?P(sp.rodzenstwoOf):sp;
   const body=document.createElement("div");
   body.innerHTML=`<label>Zakres<select id="imScope"><option value="all">Całe drzewo (od: ${esc(nameOf(P(db.rootId),true))})</option>${anchor&&anchor.id!==db.rootId?`<option value="sel">Przodkowie wybranej osoby: ${esc(nameOf(anchor,true))}</option>`:""}</select></label>
   <label style="margin-top:8px">Rozdzielczość<select id="imSize"><option value="12e6">Na telefon (do ok. 12 Mpx, lżejszy plik)</option><option value="40e6">Duża (do ok. 40 Mpx, do powiększania i druku)</option></select></label>
@@ -695,20 +725,19 @@ document.getElementById("btnExport").onclick=()=>{
   item("Podgląd tekstowy","Czytelna lista osób pokoleniami, do wklejenia w wiadomość.",textPreview);
   modal({title:"Eksport",body:m,buttons:[{t:"Zamknij"}]});
 };
-/* Drzewo od dowolnej osoby. Dla rodzeństwa (rodzenstwoOf) rodzicami nowego korzenia stają się rodzice
-   osoby z linii prostej, a ona sama i reszta rodzeństwa zostają jego rodzeństwem. */
+/* Tree rooted at any person. A sibling takes over the parents of the direct-line person it is attached to; that person and
+   the remaining siblings become its siblings. The same applies to every sibling met on the way up from a sibling's child. */
 function extractBranch(rootPid,withSibs){
-  const r=P(rootPid); const anchor=r&&r.rodzenstwoOf?P(r.rodzenstwoOf):null;
-  const pf=anchor?anchor.ojciecId:r.ojciecId, pm=anchor?anchor.matkaId:r.matkaId;
-  const keep=new Set([rootPid]), stack=[pf,pm].filter(Boolean);
-  while(stack.length){ const x=stack.pop(); if(keep.has(x)) continue; const p=P(x); if(!p) continue; keep.add(x); if(p.ojciecId) stack.push(p.ojciecId); if(p.matkaId) stack.push(p.matkaId); }
-  const ownSibs=anchor?[anchor,...sibsOf(anchor.id).filter(s=>s.id!==rootPid)]:sibsOf(rootPid);
-  if(withSibs){ [...keep].forEach(id=>{ if(id!==rootPid) sibsOf(id).forEach(s=>keep.add(s.id)); }); ownSibs.forEach(s=>keep.add(s.id)); }
+  const r=P(rootPid), anchorOf=p=>p.rodzenstwoOf?P(p.rodzenstwoOf):null;
+  const parentsOf=p=>{ const a=anchorOf(p)||p; return [a.ojciecId||null,a.matkaId||null]; };
+  const siblingsOf=p=>{ const a=anchorOf(p), side=sideParent.get(p.id); return (a?[a,...sibsOf(a.id)]:side?kidsOf(side):sibsOf(p.id)).filter(s=>s.id!==p.id); };
+  const line=new Set(), stack=[rootPid]; while(stack.length){ const x=stack.pop(), p=P(x); if(!p||line.has(x)) continue; line.add(x); stack.push(...parentsOf(p).filter(Boolean)); }
+  const keep=new Set(line), siblingTo=new Map();
+  if(withSibs) line.forEach(x=>siblingsOf(P(x)).forEach(s=>{ if(keep.has(s.id)) return; keep.add(s.id); siblingTo.set(s.id,x); descendantsOf(s.id).forEach(c=>keep.add(c.id)); }));
   const persons=db.persons.filter(p=>keep.has(p.id)).map(p=>JSON.parse(JSON.stringify(p)));
-  const own=new Set(ownSibs.map(s=>s.id));
   persons.forEach(p=>{
-    if(p.id===rootPid){ p.rodzenstwoOf=null; p.ojciecId=pf||null; p.matkaId=pm||null; }
-    else if(own.has(p.id)){ p.rodzenstwoOf=rootPid; p.ojciecId=null; p.matkaId=null; }
+    if(line.has(p.id)){ [p.ojciecId,p.matkaId]=parentsOf(P(p.id)); p.rodzenstwoOf=null; }
+    else if(siblingTo.has(p.id)&&p.rodzenstwoOf!==siblingTo.get(p.id)){ p.rodzenstwoOf=siblingTo.get(p.id); p.ojciecId=null; p.matkaId=null; }
   });
   const sids=new Set(); persons.forEach(p=>p.zrodla.forEach(c=>sids.add(c.s)));
   const sources=db.sources.filter(s=>sids.has(s.id)).map(s=>JSON.parse(JSON.stringify(s)));
@@ -863,7 +892,7 @@ function renderSrcEdit(){
   box.querySelector("#s_add").onclick=()=>{ const ai=document.getElementById("attIn"); ai.value=""; ai.onchange=()=>addFiles(s,[...ai.files]); ai.click(); };
   const pl=box.querySelector("#s_people"); const cit=citersOf(s.id);
   if(!cit.length) pl.innerHTML='<span class="hint">nieprzypięte do nikogo</span>';
-  cit.forEach(q=>{ const b=document.createElement("button"); const c=q.zrodla.find(x=>x.s===s.id); b.textContent=nameOf(q,true)+(c&&c.n?" — "+c.n:"")+(c&&c.p!==""&&c.p!=null?" ("+c.p+"%)":""); b.title="Pokaż osobę w drzewie"; b.onclick=()=>{ srcDlg.close(); select(q.id); scrollToCard(q.id); }; pl.appendChild(b); });
+  cit.forEach(q=>{ const b=document.createElement("button"); const c=q.zrodla.find(x=>x.s===s.id); b.textContent=nameOf(q,true)+(c&&c.n?" — "+c.n:"")+(c&&c.p!==""&&c.p!=null?" ("+c.p+"%)":""); b.title="Pokaż osobę w drzewie"; b.onclick=()=>{ srcDlg.close(); reveal(q.id); select(q.id); scrollToCard(q.id); }; pl.appendChild(b); });
   box.querySelector("#s_del").onclick=()=>{ srcDlg.close(); confirmDlg("Usunąć źródło?",`„${s.tytul||"(bez tytułu)"}” zostanie usunięte i odpięte od ${cit.length} osób.`,"Usuń źródło",()=>{ db.sources=db.sources.filter(x=>x.id!==s.id); db.persons.forEach(q=>{ q.zrodla=q.zrodla.filter(c=>c.s!==s.id); }); save(); srcSel=null; if(selId) renderPanelSources(); render(true); }); };
 }
 function readAsDataURL(f){ return new Promise((res,rej)=>{ const r=new FileReader(); r.onload=()=>res(r.result); r.onerror=()=>rej(r.error); r.readAsDataURL(f); }); }
@@ -884,7 +913,7 @@ document.getElementById("imgSave").onclick=()=>{ if(imgCur) saveFile(imgCur); };
 /* ===================== PODGLĄD TEKSTOWY, GEDCOM ===================== */
 function textPreview(){
   const out=[], line=p=>{ const b=[nameOf(p,true)]; if(p.urData||p.urMiejsce) b.push("* "+[p.urData,p.urMiejsce].filter(Boolean).join(", ")); if(p.zgData||p.zgMiejsce) b.push("† "+[p.zgData,p.zgMiejsce].filter(Boolean).join(", ")); b.push(...marriageLines(p.id,true)); if(p.zam) b.push("zam. "+p.zam); if(p.poch) b.push("poch. "+p.poch); if(p.lrodz!==""&&p.lrodz!=null) b.push("rodzeństwa: "+p.lrodz); if(p.zawod) b.push(p.zawod); if(p.zrodla.length) b.push("źródła: "+p.zrodla.map(c=>{ const s=S(c.s); return s?(s.tytul||"#"+s.id)+(c.p!==""&&c.p!=null?" ["+c.p+"%]":""):""; }).filter(Boolean).join(" | ")); if(p.uwagi) b.push("["+p.uwagi.replace(/\n+/g," ")+"]"); return b.join("; "); };
-  const seen=new Set(); const walk=(id,ind)=>{ const p=P(id); if(!p||seen.has(id)) return; seen.add(id); out.push(ind+(kekule.get(p.id)?"["+kekule.get(p.id)+"] ":"")+(roleOf(p)?roleOf(p)+": ":"")+line(p)); sibsOf(id).forEach(s=>out.push(ind+"   ~ "+(roleOf(s)||"rodzeństwo")+": "+line(s))); if(p.ojciecId) walk(p.ojciecId,ind+"  "); else out.push(ind+"  ojciec: ?"); if(p.matkaId) walk(p.matkaId,ind+"  "); else out.push(ind+"  matka: ?"); };
+  const seen=new Set(); const walk=(id,ind)=>{ const p=P(id); if(!p||seen.has(id)) return; seen.add(id); out.push(ind+(kekule.get(p.id)?"["+kekule.get(p.id)+"] ":"")+(roleOf(p)?roleOf(p)+": ":"")+line(p)); const kin=(q,i2)=>kidsOf(q.id).forEach(c=>{ out.push(i2+"- "+roleOf(c)+": "+line(c)); kin(c,i2+"  "); }); sibsOf(id).forEach(s=>{ out.push(ind+"   ~ "+(roleOf(s)||"rodzeństwo")+": "+line(s)); kin(s,ind+"       "); }); if(p.ojciecId) walk(p.ojciecId,ind+"  "); else out.push(ind+"  ojciec: ?"); if(p.matkaId) walk(p.matkaId,ind+"  "); else out.push(ind+"  matka: ?"); };
   walk(db.rootId,""); const t=out.join("\n");
   modal({title:"Podgląd tekstowy",text:"Czytelna wersja drzewa — można ją wkleić do wiadomości.",ta:t,taReadonly:true,buttons:[{t:"Kopiuj",cls:"primary",fn:()=>{ copyText(t); return false; }},{t:"Pobierz .txt",fn:()=>{ tryDownload(`${slug(db.name)}-${stamp()}.txt`,t,"text/plain"); return false; }},{t:"Zamknij"}]});
 }

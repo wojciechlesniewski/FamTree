@@ -9,10 +9,11 @@ Dane są na Twoim serwerze, w katalogu `data/`. Nie trafiają nigdzie indziej, p
 1. Otwórz aplikację. Przy pierwszym uruchomieniu powstanie puste drzewo „Moje drzewo”.
 2. Lista drzew u góry: „+ Nowe puste drzewo”. Jedno okno może trzymać wiele drzew.
 3. Dodawanie osób: przyciski „+ ojciec”, „+ matka”, „+ rodz.” na karcie (w trybie zwartym w panelu osoby).
-4. Kliknij kartę, żeby edytować dane, uwagi i przypięte źródła.
-5. Śluby: w panelu osoby, sekcja „Śluby”. Drugi rodzic wspólnego dziecka jest tam od razu, wystarczy wpisać datę i miejsce; wpis jest wspólny dla obojga. Ślub z osobą spoza drzewa (kolejne małżeństwo, małżonek rodzeństwa) dodaje „+ dodaj ślub”.
-6. Źródła: przycisk „Źródła” → nowe źródło → przypnij do osoby z opisem „co potwierdza” i procentem pewności.
-7. Po pracy: „Eksport…” → „Całe drzewo — JSON”. Zapisz plik z datą.
+4. Dzieci rodzeństwa: przycisk „+ dziecko” na karcie brata lub siostry (dla dalszych pokoleń w panelu osoby). ▼ z liczbą na karcie rozwija dzieci tej osoby, „Dzieci rodzeństwa” na górnym pasku wszystkie naraz.
+5. Kliknij kartę, żeby edytować dane, uwagi i przypięte źródła.
+6. Śluby: w panelu osoby, sekcja „Śluby”. Drugi rodzic wspólnego dziecka jest tam od razu, wystarczy wpisać datę i miejsce; wpis jest wspólny dla obojga. Ślub z osobą spoza drzewa (kolejne małżeństwo, małżonek rodzeństwa) dodaje „+ dodaj ślub”.
+7. Źródła: przycisk „Źródła” → nowe źródło → przypnij do osoby z opisem „co potwierdza” i procentem pewności.
+8. Po pracy: „Eksport…” → „Całe drzewo — JSON”. Zapisz plik z datą.
 
 ## Funkcje
 
@@ -68,7 +69,7 @@ Co robi:
 
 - ukrywa osobę wyjściową i `--pokolenia` pokoleń nad nią (domyślnie rodziców i dziadków) razem z ich rodzeństwem;
 - ukrywa każdego, dla kogo nie ma dowodu śmierci. Dowód to data zgonu, urodzenie ponad 100 lat temu albo pokolenie `--zmarli-od` i dalsze;
-- ukryty przodek zostaje jako pusta karta „Osoba prywatna”, żeby gałęzie się nie rozsypały. Ukryte rodzeństwo znika;
+- ukryty przodek zostaje jako pusta karta „Osoba prywatna”, żeby gałęzie się nie rozsypały. Ukryte rodzeństwo znika, a dzieci rodzeństwa zawsze, chyba że wpiszesz je do `publiczne`;
 - zostawia tylko źródła typu indeks i akt przypięte do osób widocznych. Usuwa wszystkie załączniki (skany często mają własne ograniczenia licencyjne);
 - usuwa śluby, w których uczestniczy osoba ukryta lub usunięta. Nazwisko małżonka spoza drzewa zostawia tylko przy ślubie sprzed ponad 100 lat;
 - wypisuje fragmenty tekstu zawierające słowa z listy `szukaj` do ręcznego przejrzenia.

@@ -8,7 +8,7 @@ Zasady:
   i ich rodzeństwo) albo gdy nie ma dowodu, że nie żyje. Dowód: data zgonu, urodzenie ponad 100 lat temu
   albo pokolenie >= --zmarli-od;
 - prywatny przodek zostaje jako pusta karta „Osoba prywatna” (żeby gałęzie się nie rozsypały),
-  prywatne rodzeństwo jest usuwane;
+  prywatne rodzeństwo jest usuwane, a dzieci rodzeństwa zawsze (chyba że są na liście "publiczne");
 - zostają tylko źródła przypięte do osób publicznych, typu indeks/akt (inne typy: tylko z listy "zrodla_zostaw");
   załączniki (skany, zdjęcia) są zawsze usuwane;
 - ślub zostaje tylko, gdy wszystkie jego osoby z drzewa są publiczne; nazwisko małżonka spoza drzewa
@@ -64,10 +64,15 @@ def anonimizuj(d, pokolenia=2, zmarli_od=4, pop=None, dzis=None):
         for k in ('ojciecId', 'matkaId'):
             if p.get(k) in wyciete: p[k] = None
         if p['id'] in priv:
-            if p.get('rodzenstwoOf') is not None: continue
+            if p.get('rodzenstwoOf') is not None or p['id'] not in gen: continue   # siblings and their descendants
             p.update({k: '' for k in PUSTE}, imie='Osoba prywatna', nazwisko='', zrodla=[])
         if p['id'] in pop.get('uwagi_usun', []): p['uwagi'] = ''
         osoby.append(p)
+
+    zostali = {p['id'] for p in osoby}
+    for p in osoby:
+        for k in ('ojciecId', 'matkaId'):
+            if p.get(k) not in zostali: p[k] = None
 
     uzyte = {z['s'] for p in osoby for z in p['zrodla']}
     zrodla = []
@@ -110,7 +115,7 @@ def test():
     d = {'rootId': 1, 'persons': [
         P(1, ojciecId=2), P(2, ojciecId=3), P(3, ojciecId=4, uwagi='tajne'), P(9, rodzenstwoOf=3),
         P(4, ojciecId=5, zgData='2001', zrodla=[{'s': 1}, {'s': 2}]), P(8, rodzenstwoOf=4), P(7, rodzenstwoOf=4, urData='1901'),
-        P(5, zrodla=[{'s': 1}])],
+        P(5, zrodla=[{'s': 1}]), P(10, ojciecId=7, uwagi='tajne'), P(11, ojciecId=10, zgData='1950')],
         'sources': [{'id': 1, 'typ': 'indeks', 'pliki': [{'data': 'x'}]}, {'id': 2, 'typ': 'relacja'}, {'id': 3, 'typ': 'indeks'}],
         'marriages': [{'personId': 1, 'spouseId': None, 'spouseName': 'tajne', 'date': '1900'}, {'personId': 4, 'spouseId': 3, 'date': '1950'},
                       {'personId': 4, 'spouseId': None, 'spouseName': 'tajne', 'date': '1960'}, {'personId': 4, 'spouseId': 5, 'date': '1890'},
