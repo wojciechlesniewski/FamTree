@@ -2,7 +2,7 @@
 
 W pięć dni, zaczynając od kilku kartek z notatkami i dwóch odpisów aktów zgonu, udało się zbudować drzewo ponad 300 osób sięgające początku XVIII wieku. To repozytorium zawiera wszystko, co do tego posłużyło:
 
-- **aplikację** do prowadzenia drzewa (jeden plik `index.html`, bez instalacji i bez serwera),
+- **aplikację** do prowadzenia drzewa (`index.html` i mały serwer `server.py`, wspólny dla wszystkich urządzeń),
 - **poradnik**: od czego zacząć, jak szukać w Genetece i w archiwach, jak oceniać pewność ustaleń,
 - **narzędzia** do odpytywania Geneteki z konsoli,
 - **umiejętności (skills) i zasady dla Claude Code**, żeby asystent AI szukał rzetelnie i niczego nie zmyślał,
@@ -10,7 +10,7 @@ W pięć dni, zaczynając od kilku kartek z notatkami i dwóch odpisów aktów z
 
 ## Zobacz przykład
 
-**[Otwórz aplikację z drzewem przykładowym](https://mwalczykpl.github.io/drzewo-rodzinne/)**
+[Uruchom aplikację](docs/aplikacja.md#uruchomienie). Przy pierwszym starcie wczyta się drzewo przykładowe.
 
 Drzewo przykładowe (`przyklad/pakiet.json`) ma 242 osoby i 95 źródeł, a najstarsza data w nim to 1723 r. Obejmuje okolice Włoszczowy (parafie Czarnca, Kluczewsko, Kurzelów, Łopuszno). Osoby żyjące są ukryte jako puste karty „Osoba prywatna”, a skany dokumentów usunięte. Kliknij dowolną osobę, żeby zobaczyć:
 
@@ -18,14 +18,14 @@ Drzewo przykładowe (`przyklad/pakiet.json`) ma 242 osoby i 95 źródeł, a najs
 - uwagi z blokami „Badania RRRR-MM-DD: sprawdzono…, brak…, następny krok…” przy każdej luce,
 - hipotezy opisane jako hipotezy („do potwierdzenia (60%)”).
 
-Aplikacja działa w całości w przeglądarce. Twoje dane nie trafiają na żaden serwer.
+Twoje dane zostają na Twoim serwerze, w katalogu `data/`.
 
 ## Zacznij własne drzewo
 
-1. Otwórz aplikację (link wyżej albo pobierz repozytorium i otwórz `index.html`).
+1. [Uruchom aplikację](docs/aplikacja.md#uruchomienie) i otwórz ją w przeglądarce.
 2. Na liście drzew wybierz „+ Nowe puste drzewo”. Wpisz siebie, rodziców i dziadków.
 3. Przeczytaj [poradnik/1-od-czego-zaczac.md](poradnik/1-od-czego-zaczac.md): co zebrać od rodziny, zanim usiądziesz do internetu.
-4. Po każdej sesji: „Eksport…” → „Całe drzewo — JSON”. Przeglądarka nie jest kopią zapasową.
+4. Rób kopie zapasowe katalogu `data/`.
 
 ## Poradnik
 
@@ -43,6 +43,7 @@ Aplikacja działa w całości w przeglądarce. Twoje dane nie trafiają na żade
 | Ścieżka | Co to jest |
 |---|---|
 | `index.html` | Aplikacja „Drzewo rodzinne — edytor”. Opis: [docs/aplikacja.md](docs/aplikacja.md) |
+| `server.py`, `docker-compose.yml` | Serwer: drzewa w plikach, dostęp z każdego urządzenia |
 | `docs/format-danych.md` | Format pliku JSON drzewa |
 | `przyklad/pakiet.json` | Drzewo przykładowe (aplikacja wczytuje je sama, gdy nie ma własnych danych) |
 | `poradnik/` | Poradnik szukania przodków |
@@ -56,10 +57,10 @@ Narzędzia wymagają tylko Pythona 3 (wydruki PDF dodatkowo `reportlab`).
 
 ## Prywatność
 
-- Własne dane trzymaj w katalogu `dane/`. Jest w `.gitignore`, tak samo jak wszystkie pliki `*.json`, skany i PDF.
+- Własne dane trzymaj w katalogu `data/`. Jest w `.gitignore`, tak samo jak wszystkie pliki `*.json`, skany i PDF.
 - Zanim pokażesz komuś drzewo publicznie, usuń z niego osoby żyjące:
   ```bash
-  python3 tools/anonimizuj.py dane/drzewo.json dane/publiczne.json
+  python3 tools/anonimizuj.py data/drzewo.json data/publiczne.json
   ```
   Skrypt ukrywa osobę wyjściową, jej rodziców i dziadków oraz każdego, kto może żyć, usuwa skany i wypisuje fragmenty tekstu do ręcznego przejrzenia. Opis w [docs/aplikacja.md](docs/aplikacja.md#publikacja-bez-osób-żyjących).
 - Dane osób zmarłych nie podlegają RODO, ale w uwagach często pojawiają się żyjący krewni („wg relacji cioci…”). Przeczytaj wynik przed publikacją.

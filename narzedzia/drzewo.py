@@ -1,13 +1,13 @@
 """Pomocnik do skryptów dopisujących ustalenia do drzewa (format v2, docs/format-danych.md).
 
     from drzewo import Drzewo
-    t = Drzewo('dane/drzewo.json')
+    t = Drzewo('data/drzewo.json')
     s = t.zrodlo('Akt ur. 4/1899 — Antonina Zakrocka', '1899', 'Łachów, par. Czarnca', url, 'wiersz z Geneteki 1:1', 'interpretacja')
     o = t.osoba(imie='Andrzej', nazwisko='Zakrocki', plec='M')
     t.przypnij(o, s, 'ojciec wg aktu', 90); t.P[14]['ojciecId'] = o
     t.marriage(o, 15, '1896', 'Włoszczowa')          # małżonek: id osoby z drzewa albo tekst 'Imię Nazwisko'
     t.uwaga(14, 'Badania 2026-11-11: sprawdzono…, brak…, bo…, następny krok…')
-    t.zapisz('dane/drzewo-2026-11-11-v2.json')      # zapis tylko wtedy, gdy drzewo jest spójne
+    t.zapisz('data/drzewo-2026-11-11-v2.json')      # zapis tylko wtedy, gdy drzewo jest spójne
 
 python3 drzewo.py plik.json   -> sprawdza spójność istniejącego pliku
 """

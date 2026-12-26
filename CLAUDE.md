@@ -11,18 +11,19 @@ Odpowiadaj w języku użytkownika (domyślnie po polsku).
 3. **Surowe dowody.** Przy każdym ustaleniu zapisz źródło w `sources` (wiersze z Geneteki 1:1 razem z podpowiedziami, adres zapytania, skan jako dataURL) i przypnij je do osoby w `zrodla` z notatką i procentem.
 4. **Pełne dane.** Dla każdej osoby pobieraj wszystko, co dostępne: rodzeństwo, wszystkie małżeństwa, zgony (także dzieci), podpowiedzi z Geneteki.
 5. **Nie zmyślaj.** Przypuszczenie musi opierać się na czymś, co użytkownik może sprawdzić. Hipotezy oznaczaj jako hipotezy. Gdy dane rodzinne są dwuznaczne, zapytaj użytkownika.
-6. **Dane rodzinne nie trafiają do gita.** Trzymaj je w `dane/` (jest w `.gitignore`, tak jak `*.json`, skany i PDF). Nie dodawaj wyjątków do `.gitignore` bez wyraźnej prośby. Do `przyklad/` trafia wyłącznie wynik `tools/anonimizuj.py`, przejrzany przez użytkownika.
+6. **Dane rodzinne nie trafiają do gita.** Trzymaj je w `data/` (jest w `.gitignore`, tak jak `*.json`, skany i PDF). Nie dodawaj wyjątków do `.gitignore` bez wyraźnej prośby. Do `przyklad/` trafia wyłącznie wynik `tools/anonimizuj.py`, przejrzany przez użytkownika.
 7. **Geneteka.** Jedno połączenie, ≥1,2 s przerwy, ponawianie z rosnącym odstępem, ≤25 zapytań na minutę. Najpierw sprawdź, czy wynik nie jest już zapisany na dysku. Szczegóły: `poradnik/2-geneteka.md`.
-8. **Nowa wersja zamiast nadpisania.** Każda zmiana drzewa to nowy plik `dane/drzewo-RRRR-MM-DD-vNN.json`. Nie przenumerowuj osób: skrypty i notatki odwołują się do stałych id.
+8. **Nowa wersja zamiast nadpisania.** Każda zmiana drzewa to nowy plik `data/drzewo-RRRR-MM-DD-vNN.json`. Nie przenumerowuj osób: skrypty i notatki odwołują się do stałych id.
 
 ## Mapa
 
 | Ścieżka | Co to jest |
 |---|---|
 | `index.html` | Aplikacja (jeden plik, bez zależności i budowania). Opis: `docs/aplikacja.md` |
+| `server.py` | Serwer aplikacji (biblioteka standardowa Pythona): logowanie, drzewa w `data/trees/`. Nie zmieniaj tych plików skryptami: zapisz nową wersję w `data/`, a użytkownik wczyta ją w aplikacji |
 | `docs/format-danych.md` | Format JSON drzewa (v2) |
 | `przyklad/pakiet.json` | Drzewo przykładowe bez osób żyjących; wzór uwag i źródeł |
-| `dane/` | Dane użytkownika (poza gitem). `dane/pakiet.json` aplikacja wczytuje sama przy starcie z serwera lokalnego |
+| `data/` | Dane użytkownika (poza gitem). `data/pakiet.json` aplikacja wczytuje sama, gdy na serwerze nie ma jeszcze drzew |
 | `narzedzia/geneteka/gq.py`, `harvest.py` | Zapytania do Geneteki |
 | `narzedzia/tropiciel/` | Automatyczne szukanie przodków bez LLM |
 | `narzedzia/drzewo.py` | Klasa `Drzewo`: `osoba()`, `zrodlo()`, `przypnij()`, `marriage()`, `uwaga()`, `bledy()`, `zapisz()` |
@@ -31,8 +32,8 @@ Odpowiadaj w języku użytkownika (domyślnie po polsku).
 
 ## Jak pracować
 
-1. Wczytaj najnowszy plik drzewa z `dane/`. Przed szukaniem przeczytaj `uwagi` osoby i jej bliskich: tam są wcześniejsze wyniki i luki.
-2. Szukaj w Genetece (umiejętność `geneteka-kwerendy`). Zapisuj surowe wyniki w `dane/geneteka-zbiory/`.
+1. Wczytaj najnowszy plik drzewa z `data/`. Przed szukaniem przeczytaj `uwagi` osoby i jej bliskich: tam są wcześniejsze wyniki i luki.
+2. Szukaj w Genetece (umiejętność `geneteka-kwerendy`). Zapisuj surowe wyniki w `data/geneteka-zbiory/`.
 3. Dopisz ustalenia skryptem korzystającym z `narzedzia/drzewo.py` (umiejętność `drzewo-zasady`). `zapisz()` odmawia zapisu niespójnego drzewa.
 4. Podsumuj użytkownikowi: co ustalono (z procentami), czego nie znaleziono, jaki dokument rozstrzygnie wątpliwości.
 
@@ -41,16 +42,17 @@ Odpowiadaj w języku użytkownika (domyślnie po polsku).
 Nie ma budowania, linta ani zestawu testów.
 
 ```bash
-python3 narzedzia/drzewo.py dane/drzewo.json              # spójność: wiszące odwołania, cykle, brakujące źródła
+python3 narzedzia/drzewo.py data/drzewo.json              # spójność: wiszące odwołania, cykle, brakujące źródła
 python3 narzedzia/drzewo.py                               # samosprawdzenie pomocnika
 python3 narzedzia/tropiciel/tropiciel.py test             # samosprawdzenie Tropiciela (bez sieci)
 python3 tools/anonimizuj.py test                          # samosprawdzenie anonimizacji
 
 cd narzedzia/geneteka && python3 gq.py bdm=B ln=Kowalski fr=1850 to=1900   # klucze: fn, ln2, fn2, w, rid, exac
-python3 -m http.server 8080                               # podgląd aplikacji: http://localhost:8080
+python3 server.py                                         # aplikacja z zapisem w data/trees/: http://localhost:8080
+python3 server.py test                                    # samosprawdzenie serwera
 
-python3 tools/make_pdf.py dane/drzewo.json wynik.pdf <id_osoby>
-python3 tools/anonimizuj.py dane/drzewo.json dane/publiczne.json [--poprawki dane/poprawki.json]
+python3 tools/make_pdf.py data/drzewo.json wynik.pdf <id_osoby>
+python3 tools/anonimizuj.py data/drzewo.json data/publiczne.json [--poprawki data/poprawki.json]
 ```
 
 Po zmianie `index.html` sprawdź w przeglądarce, że drzewo przykładowe się wczytuje i konsola nie pokazuje błędów.

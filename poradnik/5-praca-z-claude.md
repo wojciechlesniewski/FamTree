@@ -46,27 +46,27 @@ Umiejętność to zwykły plik `SKILL.md` z opisem, kiedy jej użyć, i z instru
 
 ### Przykładowe polecenia
 
-- „Mam odpis aktu zgonu dziadka (zdjęcie w `dane/skany/odpis.jpg`). Odczytaj go, załóż drzewo w `dane/drzewo.json` i dopisz dziadka ze źródłem.”
+- „Mam odpis aktu zgonu dziadka (zdjęcie w `data/skany/odpis.jpg`). Odczytaj go, załóż drzewo w `data/drzewo.json` i dopisz dziadka ze źródłem.”
 - „Rozwiń przodków osoby 14. Najpierw sprawdź uwagi przy niej, potem pobierz rodzeństwo, ślub rodziców i zgony.”
 - „Pobierz wszystkie akty nazwisk Zakrocki i Zakrocka z parafii Czarnca i okolicy, zapisz zbiór i pokaż rodziny, które z niego wynikają.”
 - „Przejrzyj drzewo i wypisz osoby, które mają rodziców wpisanych z pewnością poniżej 85%. Co mogłoby je potwierdzić?”
 - „Oto skan aktu po rosyjsku. Zrób odpis 1:1 i tłumaczenie, niepewne miejsca oznacz `[?]`.”
-- „Wczytaj eksport z aplikacji z `~/Downloads/…json`, porównaj z `dane/drzewo.json` i zapisz nową wersję.”
+- „Wczytaj eksport z aplikacji z `~/Downloads/…json`, porównaj z `data/drzewo.json` i zapisz nową wersję.”
 
 ### Jak Claude zapisuje ustalenia
 
-Każda sesja kończy się nową wersją pliku (`dane/drzewo-RRRR-MM-DD-vNN.json`), nigdy nadpisaniem starej. Zmiany wprowadza krótki skrypt korzystający z `narzedzia/drzewo.py`:
+Każda sesja kończy się nową wersją pliku (`data/drzewo-RRRR-MM-DD-vNN.json`), nigdy nadpisaniem starej. Zmiany wprowadza krótki skrypt korzystający z `narzedzia/drzewo.py`:
 
 ```python
 from drzewo import Drzewo
-t = Drzewo('dane/drzewo-2026-11-10-v3.json')
+t = Drzewo('data/drzewo-2026-11-10-v3.json')
 s = t.zrodlo('Akt ur. 76/1868 — Andrzej Zakrocki', '1868', 'Łachów, par. Czarnca', url,
              '1868 | 76 | Andrzej | Zakrocki | Ignacy | Małgorzata | Czernik | Czarnca | Łachów || Data urodzenia: 18.11.1868 r.',
              'Jedyny Andrzej Zakrocki w parafii w latach 1860–1875.')
 ojciec = t.osoba(imie='Ignacy', nazwisko='Zakrocki', plec='M')
 t.P[15]['ojciecId'] = ojciec
 t.przypnij(15, s, 'ur. 18.11.1868, s. Ignacego i Małgorzaty', 95)
-t.zapisz('dane/drzewo-2026-11-11-v4.json')    # odmówi zapisu, gdy drzewo jest niespójne
+t.zapisz('data/drzewo-2026-11-11-v4.json')    # odmówi zapisu, gdy drzewo jest niespójne
 ```
 
 Skrypt zostaje jako zapis tego, co i dlaczego zmieniono. Plik otwierasz w aplikacji przez „Wczytaj…”.

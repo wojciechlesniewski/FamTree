@@ -5,7 +5,7 @@ description: Use when adding or changing people, sources or notes in a family tr
 
 # Zasady zapisu do drzewa
 
-Dane użytkownika: `dane/` (poza gitem). Format: `docs/format-danych.md`. Pomocnik: `narzedzia/drzewo.py`. Wzór dobrze opisanych osób i źródeł: `przyklad/pakiet.json`.
+Dane użytkownika: `data/` (poza gitem). Format: `docs/format-danych.md`. Pomocnik: `narzedzia/drzewo.py`. Wzór dobrze opisanych osób i źródeł: `przyklad/pakiet.json`.
 
 ## Reguły
 1. Pewność: pola osoby tylko ≥70%; 30–69% tylko w `uwagi` jako „do potwierdzenia (NN%)”; <30% nie zapisuj. Pewność łańcucha ogranicza najsłabsze ogniwo.
@@ -23,14 +23,14 @@ Napisz krótki skrypt (zostaje jako ślad zmian):
 ```python
 import sys; sys.path.insert(0, 'narzedzia')
 from drzewo import Drzewo
-t = Drzewo('dane/drzewo-2026-11-10-v3.json')
+t = Drzewo('data/drzewo-2026-11-10-v3.json')
 s = t.zrodlo(tytul, data, miejsce, url, tresc_1do1, interpretacja)   # typ='indeks', archiwum='Geneteka'
 o = t.osoba(imie='Ignacy', nazwisko='Zakrocki', plec='M', urData='24.07.1830', urMiejsce='Łachów, par. Czarnca')
 t.P[15]['ojciecId'] = o
 t.przypnij(o, s, 'ur. 24.07.1830, s. Walentego i Tekli', 95)
 t.marriage(o, 17, '1851', 'Czarnca')   # jeden wpis na parę; małżonek: id albo tekst, gdy nie ma go w drzewie
 t.uwaga(o, 'Badania 2026-11-11: …')
-t.zapisz('dane/drzewo-2026-11-11-v4.json')
+t.zapisz('data/drzewo-2026-11-11-v4.json')
 ```
 
 ## Po każdej zmianie

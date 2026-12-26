@@ -1,6 +1,6 @@
 # 6. Studium przypadku: od odpisu z 2012 r. do ślubu z 1780 r.
 
-Ta gałąź jest w drzewie przykładowym. Otwórz [aplikację](https://mwalczykpl.github.io/drzewo-rodzinne/), znajdź Zygmunta Walczyka i idź w górę przez jego matkę. Przy każdej osobie są źródła, o których mowa niżej.
+Ta gałąź jest w drzewie przykładowym. Otwórz [aplikację](../docs/aplikacja.md#uruchomienie), znajdź Zygmunta Walczyka i idź w górę przez jego matkę. Przy każdej osobie są źródła, o których mowa niżej.
 
 ## Punkt startu
 

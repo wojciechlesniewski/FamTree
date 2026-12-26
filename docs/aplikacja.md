@@ -2,7 +2,7 @@
 
 Jednoplikowa aplikacja przeglądarkowa (`index.html`, bez budowania i zależności) do prowadzenia drzewa genealogicznego od osoby wyjściowej w górę: najmłodsi na dole, rodzeństwo obok.
 
-Dane nie opuszczają przeglądarki (poza plikami i linkami, które sam wyślesz). Nie ma serwera ani bazy. Kopią bezpieczeństwa jest eksport JSON.
+Dane są na Twoim serwerze, w katalogu `data/`. Nie trafiają nigdzie indziej, poza plikami i linkami, które sam wyślesz.
 
 ## Pierwsze kroki
 
@@ -18,7 +18,7 @@ Dane nie opuszczają przeglądarki (poza plikami i linkami, które sam wyślesz)
 
 - **Osoby**: daty i miejsca urodzenia, ślubów (⚭) i śmierci, zamieszkanie, pochówek, liczba rodzeństwa, zawód, uwagi.
 - **Biblioteka źródeł i dowodów**: akty, wiersze indeksów (Geneteka), skany i zdjęcia (osadzone w pliku JSON), relacje rodzinne. Każde źródło można przypiąć do wielu osób. Procent pewności widać na karcie.
-- **Wiele drzew** w przeglądarce (IndexedDB): wybór, nowe, zmiana nazwy, duplikat, usuwanie.
+- **Wiele drzew**: wybór, nowe, zmiana nazwy, duplikat, usuwanie.
 - **Drzewo od dowolnej osoby**, także od rodzeństwa: wybrana osoba staje się korzeniem. Wynik jako plik JSON, link z danymi albo nowe drzewo.
 - **Link z danymi**: drzewo skompresowane w części `#d=` adresu. Ta część adresu nie jest wysyłana na serwer. Bez załączników, opcjonalnie bez surowej treści źródeł.
 - **Eksport**: JSON (jedno drzewo lub wszystkie), GEDCOM ze źródłami (MyHeritage, Ancestry, Gramps), podgląd tekstowy, obraz PNG.
@@ -27,49 +27,40 @@ Dane nie opuszczają przeglądarki (poza plikami i linkami, które sam wyślesz)
 
 ## Uruchomienie
 
-- Online: GitHub Pages tego repozytorium.
-- Z dysku: otwórz `index.html` w przeglądarce.
-- Lokalny serwer (potrzebny do automatycznego wczytywania pliku z danymi):
-  ```bash
-  python3 -m http.server 8080   # http://localhost:8080
-  ```
+```bash
+cp .env.example .env            # wpisz hasło (co najmniej 12 znaków)
+mkdir -p data                   # katalog musi należeć do APP_UID:APP_GID z pliku .env
+docker compose up -d --build    # http://localhost:8080
+```
 
-- Docker Compose (to samo bez Pythona, startuje też po restarcie Dockera):
-  ```bash
-  docker compose up -d --build   # http://localhost:8080
-  PORT=9000 docker compose up -d # inny port
-  docker compose down            # zatrzymanie
-  ```
-  Katalogi `dane/` i `przyklad/` są podpięte tylko do odczytu, więc nowy `dane/pakiet.json` wystarczy wgrać i odświeżyć stronę. Po zmianie `index.html` uruchom ponownie z `--build`. Aplikacja jest dostępna tylko z tego komputera (`127.0.0.1`), bo w `dane/` są prywatne dane rodziny.
+- Przeglądarka zapyta o nazwę użytkownika i hasło. Nazwa może być dowolna, hasło to `APP_PASSWORD`.
+- Port jest otwarty tylko na samym serwerze (`127.0.0.1`). O dostępie z innych urządzeń decyduje wpis `ports` w `docker-compose.yml`.
+- Po zmianie `index.html` lub `server.py` uruchom ponownie z `--build`.
 
-Dane w IndexedDB są przypisane do adresu. Drzewo zapisane na `localhost` nie będzie widoczne pod innym adresem. Przenoś je eksportem i importem JSON.
+Bez Dockera i hasła, z dostępem tylko z tego komputera: `python3 server.py`.
 
-## Plik z danymi obok aplikacji
+## Zapis na serwerze
 
-Przy starcie aplikacja szuka kolejno:
+- Zmiany zapisują się same po chwili. Inne otwarte urządzenia pobierają je w ciągu około 20 sekund.
+- Gdy to samo drzewo zmienią naraz dwa urządzenia, aplikacja pyta, którą wersję zostawić. Druga nie ginie: zostaje jako kopia albo w historii.
+- Gdy serwer nie odpowiada, aplikacja ponawia zapis. Nie zamykaj wtedy strony. Bez połączenia aplikacja się nie otworzy.
 
-1. `dane/pakiet.json`: Twoje dane (eksport drzewa lub wszystkich drzew). Katalog `dane/` jest w `.gitignore`.
-2. `przyklad/pakiet.json`: drzewo przykładowe z repozytorium.
+| Ścieżka | Co to jest |
+|---|---|
+| `data/trees/<id>.json` | aktualne drzewo |
+| `data/trees/history/<id>/` | poprzednie wersje (najwyżej co 10 minut i przed usunięciem osób lub drzewa; ostatnie 200). Przywracanie: „Wczytaj…” |
+| `data/trees/files/` | skany i zdjęcia, każdy raz. Nie są kasowane, bo mogą być potrzebne w historii |
 
-Znaleziony plik wczytuje się sam, a nowsza wersja pliku zastępuje starszą, o ile nie masz lokalnych zmian. W oknie „Wczytaj…” jest też przycisk „Wczytaj plik z serwera”.
+Kopia zapasowa to kopia katalogu `data/`. Historia leży na tym samym dysku, więc jej nie zastępuje.
 
-## Własny hosting
+## Pierwsze dane
 
-To zwykły plik statyczny:
-
-- **GitHub Pages, Netlify, Cloudflare Pages**: katalog publikacji `/`, bez komendy budowania.
-- **Własny serwer**:
-  ```bash
-  docker build -t drzewo . && docker run -d -p 8080:80 --restart unless-stopped drzewo
-  ```
-  albo skopiuj `index.html` do katalogu nginx lub Apache.
-
-Jeśli kładziesz na publicznym serwerze `dane/pakiet.json` z prawdziwymi danymi, każdy, kto zna adres, może go pobrać. Zabezpiecz serwer hasłem albo opublikuj wersję bez osób żyjących.
+Gdy na serwerze nie ma jeszcze żadnego drzewa, aplikacja wczytuje `data/pakiet.json` (eksport drzewa lub wszystkich drzew), a jeśli go nie ma, drzewo przykładowe `przyklad/pakiet.json`. Ten sam plik można dodać później przyciskiem „Wczytaj plik z serwera” w oknie „Wczytaj…”.
 
 ## Publikacja bez osób żyjących
 
 ```bash
-python3 tools/anonimizuj.py dane/drzewo.json dane/publiczne.json [--pokolenia 2] [--zmarli-od 4] [--poprawki dane/poprawki.json]
+python3 tools/anonimizuj.py data/drzewo.json data/publiczne.json [--pokolenia 2] [--zmarli-od 4] [--poprawki data/poprawki.json]
 ```
 
 Co robi:
@@ -81,7 +72,7 @@ Co robi:
 - usuwa śluby, w których uczestniczy osoba ukryta lub usunięta. Nazwisko małżonka spoza drzewa zostawia tylko przy ślubie sprzed ponad 100 lat;
 - wypisuje fragmenty tekstu zawierające słowa z listy `szukaj` do ręcznego przejrzenia.
 
-Plik poprawek (trzymaj go w `dane/`). `utnij` usuwa osobę razem z całą gałęzią jej przodków, na przykład rodzinę współmałżonka, która nie zgodziła się na publikację:
+Plik poprawek (trzymaj go w `data/`). `utnij` usuwa osobę razem z całą gałęzią jej przodków, na przykład rodzinę współmałżonka, która nie zgodziła się na publikację:
 
 ```json
 {

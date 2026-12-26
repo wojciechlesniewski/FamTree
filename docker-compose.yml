@@ -1,11 +1,12 @@
 services:
-  drzewo:
+  famtree:
     build: .
-    image: drzewo
+    image: famtree
+    user: "${APP_UID:-1000}:${APP_GID:-1000}"   # owner of ./data on the host
+    environment:
+      APP_PASSWORD: ${APP_PASSWORD:?Set APP_PASSWORD in .env, see .env.example}
     ports:
-      # Localhost only: dane/ holds private family data. The address also scopes the browser's saved trees (IndexedDB).
-      - "127.0.0.1:${PORT:-8080}:80"
+      - "127.0.0.1:${PORT:-8080}:8080"
     volumes:
-      - ./dane:/usr/share/nginx/html/dane:ro
-      - ./przyklad:/usr/share/nginx/html/przyklad:ro
+      - ./data:/app/data
     restart: unless-stopped

@@ -9,7 +9,7 @@ Narzędzia: `narzedzia/geneteka/gq.py` (pojedyncza kwerenda z pełnym stronicowa
 
 ## Zasady
 1. API: `https://geneteka.genealodzy.pl/api/getAct.php` z parametrami wyszukiwarki + `draw,start,length`. Wymagane nagłówki przeglądarkowe (User-Agent, `X-Requested-With: XMLHttpRequest`, `Referer` = adres `index.php?…`) i cookies — inaczej dane są niepełne. `gq.py` to robi.
-2. Uprzejmość: jedno połączenie, ≥1,2 s przerwy, ponawianie z rosnącym odstępem, ≤25 zapytań/min. Zapisuj wyniki do `dane/geneteka-zbiory/` i korzystaj z nich, zanim zapytasz ponownie. Licz zapytania i podaj liczbę w podsumowaniu.
+2. Uprzejmość: jedno połączenie, ≥1,2 s przerwy, ponawianie z rosnącym odstępem, ≤25 zapytań/min. Zapisuj wyniki do `data/geneteka-zbiory/` i korzystaj z nich, zanim zapytasz ponownie. Licz zapytania i podaj liczbę w podsumowaniu.
 3. Zawężaj: parafia z okolicą zamiast całego województwa; zbiór nazwiska raz, potem dopasowanie lokalne.
 4. Pobieraj WSZYSTKO dla rodziny: wszystkie urodzenia pary rodziców (rodzeństwo), wszystkie śluby (także wdowieństwa), zgony dorosłych i dzieci. Formy żeńskie nazwiska szukaj osobno (-ska/-cka) albo niedokładnie (`exac=0`).
 5. Zawsze czytaj podpowiedzi (atrybut `title` w komórkach: dokładne daty, wiek, adnotacje, inne nazwiska) — `gq.rows()` dokleja je po `||`.

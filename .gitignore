@@ -12,7 +12,8 @@
 *.png
 !docs/img/*.png
 *.sqlite
-dane/
+data/
+.env
 harvest/
 __pycache__/
 .DS_Store

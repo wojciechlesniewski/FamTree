@@ -134,7 +134,7 @@
 <body>
 <header>
   <h1>Drzewo rodzinne</h1>
-  <select id="treeSel" title="Wybierz drzewo zapisane w tej przeglądarce"></select>
+  <select id="treeSel" title="Wybierz drzewo"></select>
   <button id="btnTrees" title="Lista drzew: nowe, zmiana nazwy, kopie, usuwanie">Drzewa…</button>
   <button id="btnSources" title="Biblioteka źródeł i dowodów">Źródła</button>
   <button class="primary" id="btnExport">Eksport…</button>
@@ -195,7 +195,7 @@
       <button class="danger" id="aDel">Usuń osobę</button>
       <button id="aClose">Zamknij</button>
     </div>
-    <div class="hint">Zmiany zapisują się automatycznie w tej przeglądarce. Kopię do archiwum lub do przekazania (np. Claude'owi) zrób przez „Eksport…”.</div>
+    <div class="hint">Zmiany zapisują się automatycznie na serwerze i są widoczne na wszystkich urządzeniach. Kopię do archiwum lub do przekazania (np. Claude'owi) zrób przez „Eksport…”.</div>
   </aside>
 </main>
 
@@ -221,8 +221,8 @@
 /* ===================== MODEL ===================== */
 const FIELDS=["imie","nazwisko","rodowe","plec","urData","urMiejsce","zgData","zgMiejsce","zam","poch","lrodz","zawod","uwagi"];
 const SRC_TYPES=[["akt-ur","akt urodzenia / chrztu"],["akt-sl","akt małżeństwa"],["akt-zg","akt zgonu"],["indeks","indeks (Geneteka itp.)"],["dokument","dokument"],["zdjecie","zdjęcie"],["nagrobek","nagrobek"],["relacja","relacja rodzinna"],["korespondencja","korespondencja"],["notatka","notatka badawcza"],["inne","inne"]];
-const OLD_KEY="drzewo-edytor-v1", UIKEY="drzewo-edytor-ui", CUR_KEY="drzewo-current";
-let db=null, selId=null, trees=new Map(), idb=null;
+const UIKEY="drzewo-edytor-ui", CUR_KEY="drzewo-current";
+let db=null, selId=null, trees=new Map();
 let ui={collapsed:{},zoom:1,tip:true,showSibs:true,compact:false};
 
 function uid(){ return Date.now().toString(36)+Math.random().toString(36).slice(2,8); }
@@ -290,60 +290,87 @@ function typLabel(t){ const x=SRC_TYPES.find(a=>a[0]===t); return x?x[1]:(t||"")
 function stamp(){ return new Date().toISOString().slice(0,10); }
 function slug(s){ return String(s||"drzewo").toLowerCase().normalize("NFD").replace(/[̀-ͯ]/g,"").replace(/ł/g,"l").replace(/[^a-z0-9]+/g,"-").replace(/^-|-$/g,"").slice(0,40)||"drzewo"; }
 
-/* ===================== STORAGE (IndexedDB, wiele drzew) ===================== */
-function idbOpen(){ return new Promise(res=>{ try{ const r=indexedDB.open("drzewo-rodzinne",1); r.onupgradeneeded=()=>{ if(!r.result.objectStoreNames.contains("trees")) r.result.createObjectStore("trees",{keyPath:"id"}); }; r.onsuccess=()=>res(r.result); r.onerror=()=>res(null); r.onblocked=()=>res(null); }catch(e){ res(null); } }); }
-function idbTx(mode,fn){ return new Promise((res,rej)=>{ try{ const tx=idb.transaction("trees",mode); const r=fn(tx.objectStore("trees")); tx.oncomplete=()=>res(r?r.result:undefined); tx.onerror=()=>rej(tx.error); tx.onabort=()=>rej(tx.error); }catch(e){ rej(e); } }); }
-async function storeAll(){ if(!idb) return []; try{ return (await idbTx("readonly",st=>st.getAll()))||[]; }catch(e){ return []; } }
-async function storePut(t){ if(!idb) return false; try{ await idbTx("readwrite",st=>st.put(t)); return true; }catch(e){ setStatus("Błąd zapisu w przeglądarce: "+(e&&e.message||e)+" — zrób eksport JSON."); return false; } }
-async function storeDel(id){ if(!idb) return; try{ await idbTx("readwrite",st=>st.delete(id)); }catch(e){} }
+/* ===================== STORAGE (server.py) ===================== */
+const SAVE_DELAY=800, RETRY_DELAY=5000, PULL_EVERY=20000;
+const revs=new Map(), dirty=new Set(); let inflight=0, saveQueue=Promise.resolve(), pulling=false;
+function api(path,opt={}){ return fetch("api/"+path,{cache:"no-store",...opt,headers:{"X-Requested-With":"famtree",...(opt.headers||{})}}); }
+async function apiOk(path,opt){ const r=await api(path,opt); if(!r.ok) throw new Error("HTTP "+r.status); return r; }
+async function listTrees(){ return (await apiOk("trees")).json(); }
+async function getTree(id){ const r=await apiOk("trees/"+id); let t; try{ t=normalize(await r.json()); }catch(e){ throw new Error("uszkodzony plik "+id+".json"); } t.id=id; return {t,rev:r.headers.get("X-Rev")}; }
+/* Attachments are uploaded once and referenced by fileId, so a keystroke does not resend the scans. */
+async function putTree(t,overwrite){
+  for(const s of t.sources) for(const f of s.pliki) if(f.data&&!f.fileId) f.fileId=(await (await apiOk("files",{method:"POST",body:dataUrlToBlob(f.data)})).json()).id;
+  const body=JSON.stringify({...t,sources:t.sources.map(s=>({...s,pliki:s.pliki.map(f=>f.fileId?{...f,data:""}:f)}))});
+  const r=await api("trees/"+t.id,{method:"PUT",headers:{"Content-Type":"application/json","X-Base-Rev":revs.get(t.id)||"",...(overwrite?{"X-Snapshot":"1"}:{})},body});
+  if(r.status===409) return resolveConflict(t,(await r.json()).rev);
+  if(!r.ok) throw new Error("HTTP "+r.status);
+  revs.set(t.id,(await r.json()).rev);
+}
+async function resolveConflict(t,rev){
+  const mine=!confirm(`Drzewo „${t.name}” zostało w międzyczasie ${rev?"zmienione":"usunięte"} na innym urządzeniu.\n\nOK = ${rev?"wczytaj tamtą wersję":"usuń je także tutaj"} (Twoja wersja zostanie zachowana jako kopia)\nAnuluj = zostaw moją wersję`+(rev?" (tamta trafi do historii na serwerze)":""));
+  if(mine){ revs.set(t.id,rev); return putTree(t,true); }
+  const c=normalize(JSON.parse(JSON.stringify(t))); c.id=uid(); c.name=t.name+" — moja kopia "+stamp(); await putTree(c); trees.set(c.id,c);
+  if(rev){ const got=await getTree(t.id); dirty.delete(t.id); revs.set(t.id,got.rev); trees.set(t.id,got.t); if(db&&db.id===t.id) adopt(got.t); else refreshTreeSel(); }
+  else { dirty.delete(t.id); revs.delete(t.id); trees.delete(t.id); if(db&&db.id===t.id) switchTree(c.id); else refreshTreeSel(); }
+}
+/* Requests run one after another: each save must start from the revision left by the previous one. */
+function enqueue(job){ inflight++; const p=saveQueue.then(job); saveQueue=p.catch(()=>{}).then(()=>{ inflight--; }); return p; }
+function retryLater(){ clearTimeout(saveTimer); saveTimer=setTimeout(flush,RETRY_DELAY); }
+/* Shows a newer version of the open tree. Dialogs are closed because they still point at the old objects. */
+function adopt(t){ const keep=selId; if(srcDlg.open) srcDlg.close(); if(dlg.open) dlg.close(); db=t; refreshTreeSel(); if(keep&&P(keep)){ render(true); select(keep); } else { closePanel(); render(true); } }
+async function pullChanges(){
+  const busy=()=>dirty.size||inflight||document.querySelector("dialog[open]");
+  if(!db||pulling||document.hidden||busy()) return; pulling=true;
+  try{ const list=await listTrees(); if(busy()) return;
+    for(const {id,rev} of list){ if(revs.get(id)===rev) continue; const got=await getTree(id); if(busy()) return;
+      revs.set(id,got.rev); trees.set(id,got.t); if(db.id===id){ adopt(got.t); setStatus("Wczytano zmiany z innego urządzenia."); } }
+    const alive=new Set(list.map(x=>x.id));
+    for(const id of [...revs.keys()]) if(!alive.has(id)&&trees.size>1){ revs.delete(id); trees.delete(id); if(db.id===id){ switchTree(sortedTrees()[0].id); setStatus("Otwarte drzewo usunięto na innym urządzeniu."); } }
+    refreshTreeSel();
+  }catch(e){ setStatus("Brak połączenia z serwerem."); } finally{ pulling=false; }
+}
+window.addEventListener("focus",pullChanges); setInterval(pullChanges,PULL_EVERY);
+document.addEventListener("visibilitychange",()=>{ if(document.hidden) flush(); else pullChanges(); });
+window.addEventListener("beforeunload",e=>{ if(dirty.size||inflight){ flush(); e.preventDefault(); e.returnValue=""; } });
+function fileSrc(f){ return f.data||(f.fileId?"api/files/"+encodeURIComponent(f.fileId):""); }
+async function fileBlob(f){ if(f.data||!f.fileId) return dataUrlToBlob(f.data||""); return new Blob([await (await apiOk("files/"+encodeURIComponent(f.fileId))).arrayBuffer()],{type:f.mime}); }
+/* Copy of a tree with the attachments embedded, for files that must work without this server. */
+async function withFiles(t){ const c=JSON.parse(JSON.stringify(t)); for(const s of c.sources) for(const f of s.pliki) if(f.fileId){ if(!f.data) f.data=await readAsDataURL(await fileBlob(f)); delete f.fileId; } return c; }
+async function withFilesOrWarn(t){ try{ return await withFiles(t); }catch(e){ setStatus("Eksport przerwany: nie udało się pobrać skanów z serwera."); return null; } }
+async function storePut(t){
+  try{ await enqueue(()=>{ dirty.delete(t.id); return putTree(t); }); return true; }
+  catch(e){ if(trees.get(t.id)===t) dirty.add(t.id); setStatus("Nie zapisano na serwerze ("+(e&&e.message||e)+") — ponawiam. Nie zamykaj strony."); retryLater(); return false; }
+}
+async function storeDel(id){ dirty.delete(id); try{ await enqueue(()=>apiOk("trees/"+id,{method:"DELETE"})); revs.delete(id); }catch(e){ setStatus("Nie udało się usunąć drzewa z serwera."); } }
 let saveTimer=null;
-function save(){ if(!db) return; db.updated=new Date().toISOString(); trees.set(db.id,db); clearTimeout(saveTimer);
-  saveTimer=setTimeout(async()=>{ const ok=await storePut(db); if(ok) setStatus("zapisano "+new Date().toLocaleTimeString("pl-PL")); else if(!idb) setStatus("Bez zapisu w przeglądarce — używaj eksportu JSON."); },350); }
+function save(){ if(!db) return; db.updated=new Date().toISOString(); trees.set(db.id,db); dirty.add(db.id); clearTimeout(saveTimer); saveTimer=setTimeout(flush,SAVE_DELAY); }
+async function flush(){ clearTimeout(saveTimer); if(!dirty.size) return;
+  let ok=true; for(const id of [...dirty]){ const t=trees.get(id); if(t) ok=await storePut(t)&&ok; else dirty.delete(id); }
+  if(ok) setStatus("zapisano "+new Date().toLocaleTimeString("pl-PL")); }
 function saveUi(){ try{ localStorage.setItem(UIKEY,JSON.stringify(ui)); }catch(e){} }
 function collapsedList(){ return ui.collapsed[db.id]||(ui.collapsed[db.id]=[]); }
 
 async function init(){
   try{ const u=localStorage.getItem(UIKEY); if(u) ui=Object.assign(ui,JSON.parse(u)); }catch(e){}
   if(!ui.collapsed||typeof ui.collapsed!=="object"||Array.isArray(ui.collapsed)) ui.collapsed={};
-  idb=await idbOpen();
-  (await storeAll()).forEach(t=>{ const n=normalize(t); trees.set(n.id,n); });
-  if(!trees.size){ try{ const s=localStorage.getItem(OLD_KEY); if(s){ const o=JSON.parse(s); if(o&&Array.isArray(o.persons)){ o.name=o.name||"Moje drzewo"; const t=normalize(o); trees.set(t.id,t); await storePut(t); setStatus("Przeniesiono drzewo z poprzedniej wersji aplikacji."); } } }catch(e){} }
-  if(!trees.size){ const t=seed("Moje drzewo"); trees.set(t.id,t); await storePut(t); }
+  try{ const list=await listTrees();
+    for(const got of await Promise.all(list.map(x=>getTree(x.id)))){ revs.set(got.t.id,got.rev); trees.set(got.t.id,got.t); }
+  }catch(e){ modal({title:"Nie udało się wczytać drzew z serwera",text:"Dane na serwerze nie zostały zmienione. Szczegóły: "+(e&&e.message||e),buttons:[{t:"Spróbuj ponownie",cls:"primary",fn:()=>{ location.reload(); return false; }}]}); return; }
+  if(!trees.size){ let o=null; try{ const r=await fetchPakiet(); if(r) o=await r.json(); }catch(e){}
+    for(const raw of o&&o.kind==="kolekcja"&&Array.isArray(o.trees)?o.trees:[o]) if(raw&&Array.isArray(raw.persons)) await addTree(normalize(raw),false); }
+  if(!trees.size) await addTree(seed("Moje drzewo"),false);
   let cur=null; try{ cur=localStorage.getItem(CUR_KEY); }catch(e){}
-  const synced=await syncFromServer();
-  switchTree(synced&&trees.has(synced)?synced:(trees.has(cur)?cur:sortedTrees()[0].id));
-  if(!idb) setStatus("Przeglądarka nie pozwala zapisywać danych — pamiętaj o eksporcie JSON.");
+  switchTree(trees.has(cur)?cur:sortedTrees()[0].id);
   document.getElementById("tip").style.display=ui.tip===false?"none":"flex";
   importFromHash();
 }
-/* automatyczne wczytanie najnowszej wersji z dane/pakiet.json (jeśli jest obok aplikacji) */
-/* dane/pakiet.json = własne dane obok aplikacji; przyklad/pakiet.json = drzewo przykładowe z repozytorium */
-async function fetchPakiet(){ for(const u of ["dane/pakiet.json","przyklad/pakiet.json"]){ try{ const r=await fetch(u,{cache:"no-store"}); if(r.ok) return r; }catch(e){} } return null; }
-async function syncFromServer(){
-  let o; try{ const r=await fetchPakiet(); if(!r) return null; o=await r.json(); }catch(e){ return null; }
-  const list=o&&o.kind==="kolekcja"&&Array.isArray(o.trees)?o.trees:[o]; if(!list.every(t=>t&&Array.isArray(t.persons))) return null;
-  ui.sync=ui.sync||{}; let last=null, msgs=[];
-  for(const raw of list){
-    const t=normalize(JSON.parse(JSON.stringify(raw))); const srv=raw.updated||""; const st=ui.sync[t.id]||{};
-    if(st.server===srv && trees.has(t.id)){ last=last||t.id; continue; }          // ta wersja już wczytana
-    const loc=trees.get(t.id);
-    const localEdited=loc && loc.updated && (st.local ? loc.updated!==st.local : loc.updated>srv);
-    if(loc && localEdited){
-      const keep=confirm(`Na serwerze jest nowsza wersja drzewa „${t.name}”, a Ty masz w nim lokalne zmiany.\n\nOK = wczytaj wersję z serwera (Twoja wersja zostanie zachowana jako kopia)\nAnuluj = zostaw moją wersję`);
-      if(!keep){ ui.sync[t.id]={server:srv,local:loc.updated}; saveUi(); continue; }
-      const c=normalize(JSON.parse(JSON.stringify(loc))); c.id=uid(); c.name=loc.name+" — moja kopia "+stamp(); trees.set(c.id,c); await storePut(c);
-    }
-    t.updated=srv||t.updated; trees.set(t.id,t); await storePut(t);
-    ui.sync[t.id]={server:srv,local:t.updated}; saveUi(); last=t.id; msgs.push(t.name);
-  }
-  if(msgs.length) setTimeout(()=>setStatus("Wczytano najnowszą wersję z serwera: "+msgs.join(", ")+"."),50);
-  return last;
-}
+/* data/pakiet.json = the user's own data; przyklad/pakiet.json = the example tree. Loaded when the server has no trees yet. */
+async function fetchPakiet(){ for(const u of ["data/pakiet.json","przyklad/pakiet.json"]){ try{ const r=await fetch(u,{cache:"no-store"}); if(r.ok) return r; }catch(e){} } return null; }
 function sortedTrees(){ return [...trees.values()].sort((a,b)=>a.name.localeCompare(b.name,"pl")); }
 function switchTree(id){ db=trees.get(id); selId=null; document.getElementById("panel").classList.remove("open"); try{ localStorage.setItem(CUR_KEY,id); }catch(e){} refreshTreeSel(); render(); requestAnimationFrame(home); }
 function refreshTreeSel(){ const s=document.getElementById("treeSel"); s.innerHTML=""; sortedTrees().forEach(t=>{ const o=document.createElement("option"); o.value=t.id; o.textContent=t.name+" ("+t.persons.length+")"; if(db&&t.id===db.id) o.selected=true; s.appendChild(o); }); }
 document.getElementById("treeSel").onchange=e=>switchTree(e.target.value);
-async function addTree(t,switchTo){ let base=t.name, n=2; while(sortedTrees().some(x=>x.name===t.name&&x.id!==t.id)) t.name=base+" ("+(n++)+")"; trees.set(t.id,t); await storePut(t); if(switchTo) switchTree(t.id); else refreshTreeSel(); }
+async function addTree(t,switchTo){ if(!/^[A-Za-z0-9_-]{1,80}$/.test(typeof t.id==="string"?t.id:"")) t.id=uid(); let base=t.name, n=2; while(sortedTrees().some(x=>x.name===t.name&&x.id!==t.id)) t.name=base+" ("+(n++)+")"; trees.set(t.id,t); await storePut(t); if(switchTo) switchTree(t.id); else refreshTreeSel(); }
 
 /* ===================== RENDER (własny układ) ===================== */
 let CARD_W=190, SIB_W=150, PH_W=150, GAP_S=12, PGAP=40, VGAP=56, PAD=40, SIB_PER_COL=4, SIB_VGAP=8;
@@ -573,12 +600,14 @@ async function tryDownload(name,data,mime){
 
 /* ===================== EKSPORT / IMPORT ===================== */
 function treeJson(t){ return JSON.stringify(t,null,1); }
-function exportTree(t){
+async function exportTree(t){
+  t=await withFilesOrWarn(t); if(!t) return;
   const json=treeJson(t), big=json.length>1.5e6;
   modal({title:"Eksport drzewa: "+t.name,text:`${t.persons.length} osób, ${t.sources.length} źródeł, ${(json.length/1024).toFixed(0)} KB. Plik wczytasz z powrotem przyciskiem „Wczytaj…”.`+(big?" Plik jest duży (zawiera skany) — podgląd treści pominięto.":""),
     ta:big?null:json,taReadonly:true,buttons:[{t:"Pobierz plik",cls:"primary",fn:()=>{ tryDownload(`${slug(t.name)}-${stamp()}.json`,json); return false; }},...(big?[]:[{t:"Kopiuj",fn:()=>{ copyText(json); return false; }}]),{t:"Zamknij"}]});
 }
-function exportAll(){ const all={app:"drzewo-rodzinne",kind:"kolekcja",version:2,exported:new Date().toISOString(),trees:sortedTrees()}; const json=JSON.stringify(all,null,1);
+async function exportAll(){ const full=[]; for(const t of sortedTrees()){ const c=await withFilesOrWarn(t); if(!c) return; full.push(c); }
+  const all={app:"drzewo-rodzinne",kind:"kolekcja",version:2,exported:new Date().toISOString(),trees:full}; const json=JSON.stringify(all,null,1);
   modal({title:"Kopia wszystkich drzew",text:`${all.trees.length} drzew, ${(json.length/1024).toFixed(0)} KB. Wczytanie tego pliku doda wszystkie drzewa jako nowe.`,buttons:[{t:"Pobierz plik",cls:"primary",fn:()=>{ tryDownload(`drzewa-wszystkie-${stamp()}.json`,json); return false; }},{t:"Zamknij"}]}); }
 /* ===================== EKSPORT OBRAZU (PNG) =====================
    Rysuje na płótnie dokładnie to, co jest w drzewie (z bieżącymi opcjami: rodzeństwo, tryb zwarty,
@@ -657,7 +686,7 @@ document.getElementById("btnExport").onclick=()=>{
   item("Obraz drzewa — PNG","Plik graficzny z bieżącym wyglądem drzewa, do wysłania wiadomością na telefon.",imageDialog);
   item("Całe drzewo — JSON","Bieżące drzewo „"+db.name+"” ze źródłami i skanami. Do archiwum lub przekazania.",()=>exportTree(db));
   item("Drzewo od wybranej osoby — plik, link, nowe drzewo",sp?"Korzeń: "+nameOf(sp,true)+(sp.rodzenstwoOf?" (rodzeństwo)":""):"Najpierw kliknij osobę w drzewie, potem wróć tutaj.",()=>branchDialog(selId),!sp);
-  item("Wszystkie drzewa — JSON","Kopia zapasowa wszystkich drzew z tej przeglądarki w jednym pliku.",exportAll);
+  item("Wszystkie drzewa — JSON","Kopia zapasowa wszystkich drzew w jednym pliku.",exportAll);
   item("GEDCOM","Format genealogiczny (MyHeritage, Ancestry, Gramps) — razem ze źródłami.",exportGedcom);
   item("Podgląd tekstowy","Czytelna lista osób pokoleniami, do wklejenia w wiadomość.",textPreview);
   modal({title:"Eksport",body:m,buttons:[{t:"Zamknij"}]});
@@ -695,6 +724,7 @@ async function unpackTree(code){
 }
 function linkBase(){ return ui.linkBase||(location.origin+location.pathname); }
 async function shareFile(t){
+  t=await withFilesOrWarn(t); if(!t) return;
   const f=new File([treeJson(t)],`${slug(t.name)}-${stamp()}.json`,{type:"application/json"});
   try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],title:t.name,text:"Drzewo genealogiczne — otwórz w aplikacji Drzewo rodzinne (Import)."}); setStatus("Udostępniono plik."); return; } }catch(e){ if(e&&e.name==="AbortError") return; }
   tryDownload(f.name,f); setStatus("Ta przeglądarka nie umie wysłać pliku bezpośrednio — plik pobrano, wyślij go jako załącznik.");
@@ -712,7 +742,7 @@ function branchDialog(pid){
   const cur=()=>{ const t=extractBranch(pid,body.querySelector("#brSib").checked); t.name=body.querySelector("#brName").value||t.name; return t; };
   const upd=()=>{ const t=cur(); body.querySelector("#brInfo").textContent=`Drzewo obejmie ${t.persons.length} osób i ${t.sources.length} źródeł. Korzeń: ${nameOf(p,true)}${sib?" (rodzicami będą rodzice "+nameOf(P(p.rodzenstwoOf),true)+")":""}.`; body.querySelector("#brLink").value=""; return t; };
   modal({title:(sib?"Drzewo od: ":"Gałąź od: ")+nameOf(p,true),text:"Nowe drzewo z tą osobą jako korzeniem — oryginał zostaje bez zmian.",body,buttons:[
-    {t:"Pobierz JSON",fn:()=>{ const t=cur(); tryDownload(`${slug(t.name)}-${stamp()}.json`,treeJson(t)); return false; }},
+    {t:"Pobierz JSON",fn:async()=>{ const t=await withFilesOrWarn(cur()); if(t) tryDownload(`${slug(t.name)}-${stamp()}.json`,treeJson(t)); return false; }},
     {t:"Wyślij plik…",fn:async()=>{ await shareFile(cur()); return false; }},
     {t:"Zapisz jako nowe drzewo",cls:"primary",fn:async()=>{ const t=cur(); await addTree(t,true); setStatus("Utworzono drzewo „"+t.name+"”."); }},
     {t:"Anuluj"}]});
@@ -769,9 +799,9 @@ function treeManager(){
     r.querySelector(".o").onclick=()=>{ dlg.close(); switchTree(t.id); };
     r.querySelector(".c").onclick=async()=>{ const c=normalize(JSON.parse(JSON.stringify(t))); c.id=uid(); c.name=t.name+" — kopia"; await addTree(c,false); treeManager(); };
     r.querySelector(".e").onclick=()=>exportTree(t);
-    r.querySelector(".d").onclick=()=>confirmDlg("Usunąć drzewo „"+t.name+"”?","Drzewo zniknie z tej przeglądarki. Jeśli nie masz jego eksportu, zrób go najpierw.","Usuń drzewo",async()=>{ trees.delete(t.id); await storeDel(t.id); if(!trees.size){ const s=seed("Moje drzewo"); trees.set(s.id,s); await storePut(s); } if(t.id===db.id) switchTree(sortedTrees()[0].id); else refreshTreeSel(); });
+    r.querySelector(".d").onclick=()=>confirmDlg("Usunąć drzewo „"+t.name+"”?","Drzewo zniknie na wszystkich urządzeniach. Ostatnia wersja zostanie w historii na serwerze.","Usuń drzewo",async()=>{ trees.delete(t.id); await storeDel(t.id); if(!trees.size){ const s=seed("Moje drzewo"); trees.set(s.id,s); await storePut(s); } if(t.id===db.id) switchTree(sortedTrees()[0].id); else refreshTreeSel(); });
     body.appendChild(r); });
-  modal({title:"Drzewa w tej przeglądarce",text:"Dane są zapisane lokalnie w tej przeglądarce (IndexedDB). Na innym komputerze przenieś je eksportem JSON.",body,buttons:[
+  modal({title:"Drzewa na serwerze",text:"Drzewa są zapisane na serwerze i widoczne na każdym urządzeniu.",body,buttons:[
     {t:"+ Nowe puste drzewo",fn:async()=>{ await addTree(seed("Nowe drzewo"),true); }},
     {t:"Eksportuj wszystkie",fn:()=>{ exportAll(); return false; }},{t:"Zamknij",cls:"primary"}]});
 }
@@ -821,9 +851,9 @@ function renderSrcEdit(){
   const fb=box.querySelector("#s_files");
   if(!s.pliki.length) fb.innerHTML='<span class="hint">brak plików</span>';
   s.pliki.forEach((f,i)=>{ const d=document.createElement("div"); d.className="file"; const isImg=/^image\//.test(f.mime);
-    d.innerHTML=`${isImg?`<img src="${f.data}" alt="">`:`<div style="height:110px;display:flex;align-items:center;justify-content:center;background:#f3f0e8;border-radius:4px">${esc((f.mime.split("/")[1]||"plik").toUpperCase())}</div>`}<div class="fn" title="${esc(f.name)}">${esc(f.name)}</div><div class="fb"><button class="small sv">Zapisz</button><button class="small danger rm">Usuń</button></div>`;
+    d.innerHTML=`${isImg?`<img src="${esc(fileSrc(f))}" alt="">`:`<div style="height:110px;display:flex;align-items:center;justify-content:center;background:#f3f0e8;border-radius:4px">${esc((f.mime.split("/")[1]||"plik").toUpperCase())}</div>`}<div class="fn" title="${esc(f.name)}">${esc(f.name)}</div><div class="fb"><button class="small sv">Zapisz</button><button class="small danger rm">Usuń</button></div>`;
     if(isImg) d.querySelector("img").onclick=()=>viewImage(f);
-    d.querySelector(".sv").onclick=()=>tryDownload(f.name,dataUrlToBlob(f.data));
+    d.querySelector(".sv").onclick=()=>saveFile(f);
     d.querySelector(".rm").onclick=()=>{ s.pliki.splice(i,1); save(); renderSrcEdit(); renderSrcList(); };
     fb.appendChild(d); });
   box.querySelector("#s_add").onclick=()=>{ const ai=document.getElementById("attIn"); ai.value=""; ai.onchange=()=>addFiles(s,[...ai.files]); ai.click(); };
@@ -841,10 +871,11 @@ async function addFiles(s,files){ setStatus("Dodaję pliki…");
     s.pliki.push({name,mime,data,dodano:stamp()}); }catch(e){ setStatus("Nie udało się dodać „"+f.name+"”."); } }
   save(); renderSrcEdit(); renderSrcList(); setStatus("Dodano pliki: "+files.length+"."); }
 const imgDlg=document.getElementById("imgDlg"); let imgCur=null;
-function viewImage(f){ imgCur=f; document.getElementById("imgFull").src=f.data; imgDlg.showModal(); }
+async function saveFile(f){ let b; try{ b=await fileBlob(f); }catch(e){ return setStatus("Nie udało się pobrać pliku z serwera."); } tryDownload(f.name,b); }
+function viewImage(f){ imgCur=f; document.getElementById("imgFull").src=fileSrc(f); imgDlg.showModal(); }
 document.getElementById("imgClose").onclick=()=>imgDlg.close();
 document.getElementById("imgFull").onclick=()=>imgDlg.close();
-document.getElementById("imgSave").onclick=()=>{ if(imgCur) tryDownload(imgCur.name,dataUrlToBlob(imgCur.data)); };
+document.getElementById("imgSave").onclick=()=>{ if(imgCur) saveFile(imgCur); };
 
 /* ===================== PODGLĄD TEKSTOWY, GEDCOM ===================== */
 function textPreview(){

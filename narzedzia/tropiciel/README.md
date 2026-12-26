@@ -5,12 +5,12 @@ Model LLM przygotowuje tylko `seed.json`. Wyszukiwanie, dopasowanie i budowę dr
 Python 3, bez zależności.
 
 ```bash
-python3 tropiciel.py szukaj ../../dane/tropiciel/seed.json   # -> dane/tropiciel/wynik-RRRR-MM-DD.json
-python3 tropiciel.py licznik ../../dane/tropiciel/seed.json  # zapytania do Geneteki na dzień
+python3 tropiciel.py szukaj ../../data/tropiciel/seed.json   # -> data/tropiciel/wynik-RRRR-MM-DD.json
+python3 tropiciel.py licznik ../../data/tropiciel/seed.json  # zapytania do Geneteki na dzień
 python3 tropiciel.py test                                     # samosprawdzenie bez sieci
 ```
 
-Dane (seed, pamięć `tropiciel.sqlite`, wyniki) trzymaj w `dane/tropiciel/`. Katalog `dane/` jest w `.gitignore`, więc nie trafi do repozytorium.
+Dane (seed, pamięć `tropiciel.sqlite`, wyniki) trzymaj w `data/tropiciel/`. Katalog `data/` jest w `.gitignore`, więc nie trafi do repozytorium.
 
 ## seed.json
 
