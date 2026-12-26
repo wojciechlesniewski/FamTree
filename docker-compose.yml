@@ -1,0 +1,11 @@
+services:
+  drzewo:
+    build: .
+    image: drzewo
+    ports:
+      # Localhost only: dane/ holds private family data. The address also scopes the browser's saved trees (IndexedDB).
+      - "127.0.0.1:${PORT:-8080}:80"
+    volumes:
+      - ./dane:/usr/share/nginx/html/dane:ro
+      - ./przyklad:/usr/share/nginx/html/przyklad:ro
+    restart: unless-stopped
